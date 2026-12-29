@@ -69,14 +69,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp out/RBeat-arm64.apk out/RBeat-v2.1.0-arm64.apk
-          gh release view v2.1.0 >/dev/null 2>&1 || gh release create v2.1.0 --title "R Beat v2.1.0" --notes "- R Beat v2.1.0 (versionCode 216), package app.bbmplay.player
+          cp out/RBeat-arm64.apk out/RBeat-v2.2.0-arm64.apk
+          gh release view v2.2.0 >/dev/null 2>&1 || gh release create v2.2.0 --title "R Beat v2.2.0" --notes "- R Beat v2.2.0 (versionCode 217), package app.bbmplay.player
           - Developed by Gyan. Based on 1-wave by Aakash Sharma, GPL-3.0 - licence and credit notices kept.
-          - Premium frosted liquid glass dock, mini-player, sheets and search; lens pill on drag.
-          - Listen Together room (create/join code, queue view). Room server NOT CONFIGURED: no live sync yet.
-          - Touch sound and vibration on every tap, with a Settings toggle.
-          - R Beat branding everywhere in the app."
-          gh release upload v2.1.0 out/RBeat-v2.1.0-arm64.apk --clobber
+          - Dock pill aur fixed header me background blur saaf dikhta hai (tint-crush bug fix), lens pill drag par.
+          - Header fixed: R Beat layout + icons scroll par nahi khisakte, peeche content blur hota hai.
+          - Home par Listen Together Room card (create/join RB-XXXXXX). Room server NOT CONFIGURED: live sync abhi nahi.
+          - Touch sound + vibration har tap par (system setting par depend nahi), Settings toggle.
+          - Good morning/night greeting hata diya.
+          - R Beat branding, Developed by Gyan."
+          gh release upload v2.2.0 out/RBeat-v2.2.0-arm64.apk --clobber
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

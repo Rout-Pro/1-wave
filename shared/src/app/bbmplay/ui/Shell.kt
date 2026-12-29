@@ -172,16 +172,25 @@ private fun PhoneShell(app: Bbm) {
     val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp; val song = q.current != null; val fold = rememberFold(app)
     val compactSettings = low || app.nav.current.page == Page.SettingsPage
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + 74.dp + if (song && !compactSettings) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
+        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head + 62.dp, LocalFoot provides foot + 74.dp + if (song && !compactSettings) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
             // Whatever runs under the clock melts away before it gets there.
             val bare by animateFloatAsState(if (app.nav.bare || !app.nav.under) 0f else 1f, tween(180), label = "bare"); Box(Modifier.fillMaxWidth().height(head + 16.dp).graphicsLayer { alpha = bare }.background(Brush.verticalGradient(0f to p.ground.copy(0.97f), 0.62f to p.ground.copy(0.90f), 1f to p.ground.copy(0f)))) }
+        // Fixed header: the R Beat layout and its icons never move on scroll. It is a
+        // sibling of the haze source (never inside it), so page content passes behind
+        // it and shows blurred inside the glass pill, like R2 Music's floating header.
+        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 14.dp).padding(top = head + 6.dp).height(56.dp).glass(CircleShape, lift = 12.dp).padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Crest(tall = 44.dp); Spacer(Modifier.weight(1f)); HomeUpdates()
+            RoundB(Icons.Rounded.Groups, "Listen Together room", 44.dp, 23.dp) { app.nav.go(Page.Room) }
+            RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }
+            GearB()
+        }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = compactSettings && song) { _, one -> MiniPlayer(app, one) } }
         }
     }
 }
 /** The page grows a little dimmer towards the bar that floats over it, and stays in sight. */
-@Composable private fun Shade(modifier: Modifier, content: @Composable () -> Unit) { val p = paint; Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to p.ground.copy(0f), 0.5f to p.ground.copy(0.42f), 1f to p.ground.copy(0.94f))).then(modifier), contentAlignment = Alignment.BottomCenter) { content() } }
+@Composable private fun Shade(modifier: Modifier, content: @Composable () -> Unit) { val p = paint; Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to p.ground.copy(0f), 0.5f to p.ground.copy(0.22f), 1f to p.ground.copy(0.55f))).then(modifier), contentAlignment = Alignment.BottomCenter) { content() } }
 
 /** The bar at the foot of every app: a pill of pages, the song, and the search as a button of its own beside them. While a page is scrolled the pages draw together into one button and the song takes the room.
  *  [flat]: all in one line from the start, where the screen is wide. Otherwise the song lies above and comes down between the two. */

@@ -222,8 +222,33 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override fun badge() = android.graphics.BitmapFactory.decodeResource(c.resources, R.raw.badge).apply { setHasMipMap(true) }.asImageBitmap()
     override fun hasArt(t: Track): Boolean { val a = t.art ?: return false; if (!a.startsWith("content:")) return true; return runCatching { if (Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(Uri.parse(a), android.util.Size(64, 64), null).recycle() else c.contentResolver.openInputStream(Uri.parse(a))!!.close() }.isSuccess }
     override fun listen(done: (String) -> Unit) { activity?.hear(done) }
-    override fun tick() { activity?.window?.decorView?.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
-    override fun touchSound() { activity?.window?.decorView?.playSoundEffect(android.view.SoundEffectConstants.CLICK) }
+    // Own haptic + own click: performHapticFeedback/playSoundEffect silently do nothing
+    // when the phone's system haptic/touch-sound settings are off, which is why taps felt
+    // dead. The Vibrator (VIBRATE permission is declared) and a synthesized soft click
+    // always fire; the in-app Settings toggle is the only switch.
+    override fun tick() { runCatching {
+        val v = if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+                else @Suppress("DEPRECATION") c.getSystemService(android.os.Vibrator::class.java)
+        if (v?.hasVibrator() == true) {
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(14, 110))
+            else @Suppress("DEPRECATION") v.vibrate(14)
+        }
+    } }
+    @Volatile private var clickTrack: android.media.AudioTrack? = null
+    override fun touchSound() { runCatching {
+        var track = clickTrack
+        if (track == null) {
+            val rate = 44100; val frames = rate * 35 / 1000
+            val buf = ShortArray(frames)
+            for (i in buf.indices) { val t = i.toFloat() / frames; buf[i] = (kotlin.math.sin(2 * Math.PI * 1900 * i / rate) * (1 - t) * (1 - t) * 9000).toInt().toShort() }
+            track = android.media.AudioTrack.Builder()
+                .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(buf.size * 2).setTransferMode(android.media.AudioTrack.MODE_STATIC).build()
+            track.write(buf, 0, buf.size); clickTrack = track
+        }
+        track.stop(); track.reloadStaticData(); track.play()
+    } }
     override fun soft(b: coil3.request.ImageRequest.Builder) = b.allowHardware(false)
 
     // ---- own files: what Android lists, and every folder the user adds

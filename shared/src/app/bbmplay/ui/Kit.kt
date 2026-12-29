@@ -103,6 +103,15 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
     onDrawWithContent {
         drawOutline(outline, sheen)
         drawContent()
+        // Lens edge: two inset refracted rims (bright top-left, shaded bottom) so the
+        // pane bends light at its border like iOS liquid glass, without sampling itself.
+        val inset = 3.dp.toPx()
+        if (size.width > inset * 4 && size.height > inset * 4) {
+            val inner = shape.createOutline(Size(size.width - inset * 2, size.height - inset * 2), layoutDirection, this)
+            translate(inset, inset) {
+                drawOutline(inner, Brush.linearGradient(listOf(Color.White.copy(if (dark) .38f else .75f), Color.Transparent, Color.Black.copy(if (dark) .28f else .10f))), style = Stroke(1.6.dp.toPx()))
+            }
+        }
         drawOutline(outline, edge, style = stroke)
     }
 }
@@ -110,12 +119,15 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
 fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
     val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
-    val a = if (p.pure) (if (strong) 0.58f else 0.40f) else if (p.dark) (if (strong) 0.60f else 0.40f) else if (strong) 0.58f else 0.40f
-    // Richer first, then a ceiling (dark) or a floor (light) for the brightness, then the tint. Greys stay grey, and it is one pass on the chip.
-    val tints = remember(tint, a, p.dark) { listOf(if (p.dark) HazeTint(Color(0xFF333333), BlendMode.ColorDodge) else HazeTint(Color(0xFFCCCCCC), BlendMode.ColorBurn), if (p.dark) HazeTint(Color(0xFF757575), BlendMode.Darken) else HazeTint(Color(0xFFB3B3B3), BlendMode.Lighten), HazeTint(tint.copy(alpha = a))) }
+    // One scrim only, like the R2 Music recipe: the old dodge/darken tint stack crushed the
+    // sampled backdrop to a flat slab, so the blur inside the dock pill was invisible.
+    // Scrim ~0.30 keeps words readable while shapes behind stay clearly dhundhle (blurred),
+    // never so transparent that the pill reads as a hole.
+    val a = if (p.pure) (if (strong) 0.46f else 0.34f) else if (p.dark) (if (strong) 0.44f else 0.30f) else if (strong) 0.50f else 0.36f
+    val tints = remember(tint, a) { listOf(HazeTint(tint.copy(alpha = a))) }
     // The shadow lies below the pane and the pane is opaque to it. On true black nobody would see one. A light pane gets a hair of shade outside its rim.
     val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)
-    val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 28.dp else 20.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.012f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
+    val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 26.dp else 18.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.008f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
     m.reflectiveRim(shape, p.dark)
 }
 

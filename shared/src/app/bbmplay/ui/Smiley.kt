@@ -20,10 +20,6 @@ import kotlinx.coroutines.*
 import java.time.LocalTime
 import kotlin.math.*
 
-/** The part of the day by the device's own clock, which needs no network. It changes by itself while the page is open. */
-enum class Daytime(val words: String) { Morning("Good morning"), Afternoon("Good afternoon"), Evening("Good evening"), Night("Good night");
-    companion object { fun at(hour: Int) = when (hour) { in 5..11 -> Morning; in 12..16 -> Afternoon; in 17..20 -> Evening; else -> Night } } }
-@Composable fun daytime(): Daytime { if (LocalStill.current) return Daytime.Evening; val t = remember { mutableStateOf(Daytime.at(LocalTime.now().hour)) }; LaunchedEffect(Unit) { while (true) { t.value = Daytime.at(LocalTime.now().hour); delay(15_000) } }; return t.value }
 
 /** Where the face looks, and what it does. All of it moves on springs. */
 private class Mien(open: Float = 0f) { val yaw = Animatable(0f); val pitch = Animatable(0f); val roll = Animatable(0f); val open = Animatable(open); val tongue = Animatable(0f); val joy = Animatable(0f); val lid = Animatable(0f); val wink = Animatable(0f); val wide = Animatable(1f); val beam = Animatable(0f); val wag = Animatable(0f); val hop = Animatable(0f); val kiss = Animatable(0f) }

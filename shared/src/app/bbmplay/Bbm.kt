@@ -118,7 +118,7 @@ class Bbm(val platform: Platform) {
     var fold by mutableStateOf<Fold?>(null)
     val toasts = mutableStateListOf<Pair<Long, String>>()
     /** Touch sound and vibration, when the user wants them. */
-    fun feel() { if (library.data.value.settings.touchFeel) platform.tick() }
+    fun feel() { if (library.data.value.settings.touchFeel) { platform.tick(); platform.touchSound() } }
     fun say(text: String) { val k = System.nanoTime(); if (toasts.lastOrNull()?.second == text) return; toasts += k to text; scope.launch { delay(2600); toasts.removeAll { it.first == k } } }
     /** Own music, read once and again on request. */
     /** On a car's screen right now. */

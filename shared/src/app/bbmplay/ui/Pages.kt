@@ -85,6 +85,21 @@ fun NearEnd(st: LazyListState, key: Any?, more: () -> Unit) {
 }
 
 // ---- home
+/** Listen Together, impossible to miss on Home: one clear card, create or join. */
+@Composable
+private fun RoomCard() {
+    val app = LocalApp.current; val p = paint; val sh = RoundedCornerShape(26.dp)
+    Row(Modifier.padding(horizontal = side()).fillMaxWidth().pane(sh).tap(sh, sink = 0.985f, label = "Listen Together room") { app.nav.go(Page.Room) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp).clip(CircleShape).background(p.accent.copy(0.18f)), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Groups, 28.dp, p.accent) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            T("Listen Together Room", Type.head)
+            T("Room banao ya code se join karo — dost ke saath ek hi queue", Type.small, color = p.soft, lines = 2)
+        }
+        Spacer(Modifier.width(10.dp))
+        Pill("Open", filled = true) { app.nav.go(Page.Room) }
+    }
+}
 @Composable
 fun HomePage() {
     val app = LocalApp.current
@@ -121,11 +136,9 @@ private fun HomeFeed(regionKey: String) {
         modifier = Modifier.fillMaxSize()
     ) {
     Rows(Modifier.fillMaxSize(), st, pads(), verticalArrangement = Arrangement.spacedBy(if (LocalLow.current) 14.dp else 20.dp)) {
-        item { val day = daytime()
-            val tall = form != Form.Tv && !LocalWide.current && !LocalLow.current; val hello = @Composable { m: Modifier -> Row(m, verticalAlignment = Alignment.CenterVertically) { AnimatedContent(day, Modifier.weight(1f, false), transitionSpec = { (fadeIn(tween(400)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(200)) }, label = "day") { T(it.words, if (LocalLow.current) Type.title.copy(fontSize = 24.sp) else Type.title) }; Spacer(Modifier.width(12.dp)); Smiley(if (LocalLow.current) 40.dp else 50.dp, sleepy = day == Daytime.Night) } }
-            Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (tall) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)) } else hello(Modifier.weight(1f)); if (form == Form.Tv || LocalWide.current && !LocalLow.current) Crest(tall = 46.dp)
-                
-                HomeUpdates(); if (form == Form.Phone) { RoundB(Icons.Rounded.Groups, "Listen Together room", 44.dp, 23.dp) { app.nav.go(Page.Room) }; RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
+        if (form != Form.Phone) item {
+            Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)); HomeUpdates() } } }
+        item { RoomCard() }
         item { ContinueCard() }
         if (mood == null) {
             val artists = lately.artists.take(12)
@@ -236,7 +249,7 @@ private fun RecentCovers(recent: List<Track>) {
 }
 
 @Composable
-private fun HomeUpdates() {
+fun HomeUpdates() {
     val app = LocalApp.current
     val u = app.updates
     val scope = rememberCoroutineScope()
