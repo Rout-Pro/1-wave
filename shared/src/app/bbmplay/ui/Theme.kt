@@ -47,7 +47,7 @@ val LocalDeep = staticCompositionLocalOf { true }
 /** The colours of a picture: a deep one for the ground, two that glow, and one that can carry text. */
 @Immutable data class Tones(val deep: Color, val glow: Color, val second: Color, val accent: Color, val tiny: ImageBitmap? = null)
 /** The colours of the logo, until a song brings its own. */
-val Violet = Tones(Color(0xFF1A0E2B), Color(0xFFB145FB), Color(0xFF5A4BE8), Color(0xFFC98BFC))
+val Violet = Tones(Color(0xFF17102B), Color(0xFF8B5CF6), Color(0xFFDB2777), Color(0xFFE879F9))
 
 @Immutable
 data class Paint(
@@ -113,7 +113,7 @@ fun resolveArt(app: Bbm, art: String?, size: Int): String? = when { art == null 
 fun paintOf(dark: Boolean, black: Boolean, tv: Boolean, light: Color, other: Color, deep: Color, acc: Color): Paint {
     // On a light page a nearly black colour would be a stain and not a light.
     val glow = if (dark) light else lift(light); val second = if (dark) other else lift(other)
-    val ground = if (!dark) lerp(Color(0xFFEBEFF1), glow, 0.05f) else if (black) Color.Black else if (tv) lerp(Color(0xFF07080A), deep, 0.12f) else lerp(Color(0xFF0D0E11), deep, 0.20f)
+    val ground = if (!dark) lerp(Color(0xFFEBEFF1), glow, 0.05f) else if (black) Color.Black else if (tv) lerp(Color(0xFF07080A), deep, 0.12f) else lerp(Color(0xFF0D0A1A), deep, 0.48f)
     val text = if (dark) Color(0xFFF5F5F7) else Color(0xFF14161A); val high = if (dark) lerp(lerp(ground, Color.White, if (black) 0.20f else if (tv) 0.14f else 0.115f), glow, 0.02f) else lerp(Color.White, glow, 0.03f)
     val hard = hardest(grounds(dark, black, ground, high, text, glow, second), dark); val accent = readable(if (dark) acc else glow, hard)
     return Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, if (black) 0.165f else 0.065f), glow, 0.012f) else Color(0xFFFDFEFE), high, text, readable(if (black) Color(0xFFCDD0D6) else if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), hard), readable(if (black) Color(0xFFA9ADB5) else if (dark) Color(0xFF8D9199) else Color(0xFF636973), hard, 3.4f),

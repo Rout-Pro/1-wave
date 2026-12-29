@@ -90,11 +90,11 @@ fun NearEnd(st: LazyListState, key: Any?, more: () -> Unit) {
 private fun RoomCard() {
     val app = LocalApp.current; val p = paint; val sh = RoundedCornerShape(26.dp)
     Row(Modifier.padding(horizontal = side()).fillMaxWidth().pane(sh).tap(sh, sink = 0.985f, label = "Listen Together room") { app.nav.go(Page.Room) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).clip(CircleShape).background(p.accent.copy(0.18f)), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Groups, 28.dp, p.accent) }
+        Box(Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF7C3AED), Color(0xFFDB2777)))), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Groups, 28.dp, Color.White) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            T("Listen Together Room", Type.head)
-            T("Room banao ya code se join karo — dost ke saath ek hi queue", Type.small, color = p.soft, lines = 2)
+            T("Room — Listen Together", Type.head)
+            T("Doston ke saath ek hi gaana, ek saath. Room banao ya code se join karo.", Type.small, color = p.soft, lines = 3)
         }
         Spacer(Modifier.width(10.dp))
         Pill("Open", filled = true) { app.nav.go(Page.Room) }
@@ -254,6 +254,8 @@ fun HomeUpdates() {
     val u = app.updates
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
+    // Preview header stays clean: the update key appears only when an update waits.
+    if (u.found == null && !checking) return
     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
         if (checking) LoadMark(22.dp, paint.text)
         else RoundB(Icons.Rounded.SystemUpdateAlt, "Check for updates", 44.dp, 22.dp) {
