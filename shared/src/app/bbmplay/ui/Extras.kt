@@ -103,7 +103,7 @@ fun ExtrasView() {
 
         item { ExtraCard(Icons.Rounded.DownloadForOffline, "Offline AI Playlist", "Downloads + device songs, tumhare plays se ranking. Khali ho to khali hi bolega, fake nahi.") {
             val hist by app.library.history.collectAsState()
-            val plays = plays0.groupingBy { it.i }.eachCount()
+            val plays = hist.groupingBy { it.i }.eachCount()
             val pool = (d.downloads.values.map { it.track } + (app.own ?: emptyList())).distinctBy { it.id }
                 .sortedByDescending { plays[it.id] ?: 0 }
             if (pool.isEmpty()) T("Abhi koi download ya device song nahi hai. Gaana download karo, phir yahan offline playlist banegi.", Type.small, color = p.soft, lines = 3)
