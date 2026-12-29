@@ -2,7 +2,7 @@ name: Build R Beat APK
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: build-apk-${{ github.ref }}
   cancel-in-progress: true
@@ -64,6 +64,13 @@ jobs:
           mkdir -p out
           cp "$apk" out/RBeat-arm64.apk
           ls -l out/
+      - name: Publish permanent store asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view store >/dev/null 2>&1 || gh release create store --title "R Beat (store)" --notes "R Beat v2.0.15 (versionCode 215), package app.bbmplay.player. Based on 1-wave by Aakash Sharma, GPL-3.0 - licence and credit kept."
+          gh release upload store out/RBeat-arm64.apk --clobber
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rbeat-apk
