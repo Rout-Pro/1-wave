@@ -118,7 +118,7 @@ fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = comp
                 val direction = if (sum < 0) 1 else -1
                 val threshold = (size.width / density * 0.16f).coerceIn(36f, 64f)
                 val hit = (distance >= threshold || distance >= 22f && speed > 380f) && now(direction)
-                if (hit) app.platform.tick()
+                if (hit) app.feel()
                 settle(if (hit && steps) direction * 22.dp.toPx() else offset.floatValue)
             }
         ) { c, delta ->

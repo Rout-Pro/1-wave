@@ -53,7 +53,7 @@ internal fun Modifier.scroller(reel: Reel, top: Dp = 0.dp, bottom: Dp = 0.dp): M
             fun go() { finger = ((y - grab - a) / rest).coerceIn(0f, 1f); val f = finger; job?.cancel(); job = scope.launch { reel.to(f) } }
             if (held) { c.consume(); if (c.pressed) go() else held = false }
             else if (e.type == PointerEventType.Exit) over = false
-            else if (e.type == PointerEventType.Press) { val at = a + reel.at * rest; val on = y in (at - 14.dp.toPx())..(at + t + 14.dp.toPx()); if (near && reel.view < 0.985f && (mouse || show.value > 0.3f && on)) { c.consume(); grab = if (on) y - at else t / 2; held = true; finger = reel.at; if (!mouse) app.platform.tick(); if (!on) go() } }
+            else if (e.type == PointerEventType.Press) { val at = a + reel.at * rest; val on = y in (at - 14.dp.toPx())..(at + t + 14.dp.toPx()); if (near && reel.view < 0.985f && (mouse || show.value > 0.3f && on)) { c.consume(); grab = if (on) y - at else t / 2; held = true; finger = reel.at; if (!mouse) app.feel(); if (!on) go() } }
             else if (mouse && !c.pressed) over = near && reel.view < 0.985f } } })
         .drawWithContent { drawContent(); val s = show.value; if (s > 0.01f) { val v = reel.view; if (v < 0.985f) { val (a, t) = thumb(size.height); val rest = size.height - a - bottom.toPx() - 6.dp.toPx() - t; val f = fat.value; val w = (3.6f + 4.2f * f).dp.toPx(); val x = size.width - w - 4.dp.toPx(); val y = a + (if (held) finger else reel.at) * rest; val r = CornerRadius(w)
             if (f > 0.02f) drawRoundRect(p.text.copy(0.07f * s * f), Offset(x, a), Size(w, rest + t), r)

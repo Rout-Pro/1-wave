@@ -54,7 +54,7 @@ fun PageView(page: Page, modifier: Modifier = Modifier) = Box(modifier.fillMaxSi
     when (page) {
         Page.Home -> HomePage(); Page.Explore -> ExplorePage(); Page.Mine -> MinePage()
         is Page.Opened -> OpenedPage(page.card); is Page.ArtistPage -> ArtistView(page); is Page.Listing -> ListingPage(page.title, page.more); is Page.Mine2 -> MineList(page.what); is Page.OwnList -> OwnListPage(page.id)
-        Page.RadioPage -> RadioView(); Page.ConcertsPage -> ConcertsView(); Page.Studio -> StudioView(Modifier.widthIn(max = 1180.dp), PaddingValues(top = LocalHead.current + 14.dp, bottom = LocalFoot.current + 24.dp)); Page.Rotation -> LookBack(); Page.SettingsPage -> SettingsView(); is Page.ImportPage -> ImportView(page.link); Page.Licences -> LicencesView(); Page.About -> AboutView()
+        Page.RadioPage -> RadioView(); Page.ConcertsPage -> ConcertsView(); Page.Studio -> StudioView(Modifier.widthIn(max = 1180.dp), PaddingValues(top = LocalHead.current + 14.dp, bottom = LocalFoot.current + 24.dp)); Page.Rotation -> LookBack(); Page.SettingsPage -> SettingsView(); is Page.ImportPage -> ImportView(page.link); Page.Licences -> LicencesView(); Page.About -> AboutView(); Page.Room -> RoomView()
     }
 }
 @Composable fun pads() = PaddingValues(top = LocalHead.current + 12.dp, bottom = LocalFoot.current + 28.dp)
@@ -125,7 +125,7 @@ private fun HomeFeed(regionKey: String) {
             val tall = form != Form.Tv && !LocalWide.current && !LocalLow.current; val hello = @Composable { m: Modifier -> Row(m, verticalAlignment = Alignment.CenterVertically) { AnimatedContent(day, Modifier.weight(1f, false), transitionSpec = { (fadeIn(tween(400)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(200)) }, label = "day") { T(it.words, if (LocalLow.current) Type.title.copy(fontSize = 24.sp) else Type.title) }; Spacer(Modifier.width(12.dp)); Smiley(if (LocalLow.current) 40.dp else 50.dp, sleepy = day == Daytime.Night) } }
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (tall) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)) } else hello(Modifier.weight(1f)); if (form == Form.Tv || LocalWide.current && !LocalLow.current) Crest(tall = 46.dp)
                 
-                HomeUpdates(); if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
+                HomeUpdates(); if (form == Form.Phone) { RoundB(Icons.Rounded.Groups, "Listen Together room", 44.dp, 23.dp) { app.nav.go(Page.Room) }; RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
         item { ContinueCard() }
         if (mood == null) {
             val artists = lately.artists.take(12)
@@ -661,11 +661,11 @@ private fun exportMenu(app: Bbm, name: String, songs: List<Track>): Menu.Quick {
                 }
             }
             val safe = name.filter { it.isLetterOrDigit() || it in " -_" }.take(70).trim()
-            app.platform.saveText("1-wave " + safe + "." + ext, content) { app.say(if (it) "Playlist saved" else "Not saved") }
+            app.platform.saveText("R Beat " + safe + "." + ext, content) { app.say(if (it) "Playlist saved" else "Not saved") }
         }
     }
     return Menu.Quick("Export playlist", "Song details only", acts = listOf(
-        QuickAct(Icons.Rounded.FileDownload, "1-wave playlist", "JSON with YouTube Music IDs") { save("json") },
+        QuickAct(Icons.Rounded.FileDownload, "R Beat playlist", "JSON with YouTube Music IDs") { save("json") },
         QuickAct(Icons.Rounded.IosShare, "CSV", "For spreadsheets and transfer tools") { save("csv") },
         QuickAct(Icons.AutoMirrored.Rounded.QueueMusic, "Text", "One artist and song per line") { save("txt") }
     ))
@@ -787,7 +787,7 @@ fun ImportView(link: String) {
         item {
             PageTop("Import playlist")
             Column(Modifier.padding(horizontal = side()).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                T("Import up to 10,000 songs from Spotify playlist JSON, 1-wave JSON, CSV or text. Public Spotify, Apple Music, Deezer, Tidal, YouTube Music, Gaana and JioSaavn links may show only a preview.", Type.body, color = p.soft, lines = 8)
+                T("Import up to 10,000 songs from Spotify playlist JSON, R Beat JSON, CSV or text. Public Spotify, Apple Music, Deezer, Tidal, YouTube Music, Gaana and JioSaavn links may show only a preview.", Type.body, color = p.soft, lines = 8)
                 if (job == null) {
                     Toggle("FLAC only", "Match files on this device by title and artist. Skip songs without a FLAC header.", onlyFlac) { onlyFlac = !onlyFlac; tracks = emptyList(); missed = emptyList() }
                     Field(text, "Playlist link or song list", Modifier.fillMaxWidth(), Icons.Rounded.Link, lines = 4) { reset(); text = it }

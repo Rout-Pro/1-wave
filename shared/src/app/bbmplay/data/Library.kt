@@ -12,7 +12,7 @@ import java.time.*
 @Serializable data class Playlist(val id: String, val name: String, val tracks: List<Track> = emptyList(), val made: Long = 0, val about: String = "")
 @Serializable enum class Look { System, Dark, Black, Light }
 @Serializable enum class AppFont(val label: String) {
-    Wave("1-wave (Figtree)"), Inter("Inter"), Sans("System sans"), Serif("Serif"), Mono("Monospace")
+    Wave("R Beat (Figtree)"), Inter("Inter"), Sans("System sans"), Serif("Serif"), Mono("Monospace")
 }
 @Serializable enum class Stage { Cover, Vinyl, Orbit }
 @Serializable enum class Quality(val label: String) { Best("Best"), Balanced("Balanced"), Saver("Data saver") }
@@ -21,7 +21,7 @@ import java.time.*
 }
 @Serializable
 data class Settings(
-    val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true, val touch3d: Boolean = true,
+    val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true, val touch3d: Boolean = true, val touchFeel: Boolean = true,
     val quality: Quality = Quality.Best, val mobile: Quality = Quality.Balanced, val downloads: Quality = Quality.Best, val downloadWifi: Boolean = true,
     /** Where songs are kept (empty: the music folder), and how many arrive side by side. */
     val downloadPlace: String = "", val downloadMany: Int = 2,

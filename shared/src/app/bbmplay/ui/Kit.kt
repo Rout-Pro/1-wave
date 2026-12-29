@@ -64,7 +64,7 @@ fun Modifier.tap(shape: Shape = RoundedCornerShape(14.dp), sink: Float = 0.96f, 
     val i = remember { Hand() }; val down = i.down.intValue > 0; val focused = i.focused.intValue > 0; val scope = rememberCoroutineScope()
     val keys = LocalKeys.current.value || LocalForm.current == Form.Tv
     val lit = focused && keys; val p = paint
-    val deep = LocalDeep.current; val tv = LocalForm.current == Form.Tv; val tick = if (deep && !tv) LocalApp.current.platform else null
+    val deep = LocalDeep.current; val tv = LocalForm.current == Form.Tv; val host = LocalApp.current; val tick = if (!tv) host.platform else null
     // Held down, it sinks further until its options open.
     var further by remember { mutableStateOf(false) }; if (hold != null && deep && down) LaunchedEffect(Unit) { try { delay(130); further = true; awaitCancellation() } finally { further = false } }
     val size1 = if (down) sink - (if (further) 0.035f else 0f) else if (lit) grow else 1f; val z = remember { Way(size1, scope) }; if (z.goal != size1) SideEffect { z.to(size1, spring(dampingRatio = 0.7f, stiffness = 700f)) }
@@ -78,7 +78,7 @@ fun Modifier.tap(shape: Shape = RoundedCornerShape(14.dp), sink: Float = 0.96f, 
             if (tv && deep && lit && g < 1f) { val x = size.width * (g * 1.6f - 0.3f); val w = size.height.coerceAtLeast(size.width * 0.3f); drawOutline(o, Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(0.30f), Color.Transparent), Offset(x - w / 2, 0f), Offset(x + w / 2, size.height))) } } }
         // The Menu key of a remote is the short way to what a long OK opens.
         .then(if (tv && hold != null) Modifier.onKeyEvent { e -> if (e.key == Key.Menu && e.type == KeyEventType.KeyDown) { hold(); true } else false } else Modifier)
-        .combinedClickable(i, null, enabled, label, role, onLongClick = hold, onClick = if (tick != null) ({ tick.tick(); onClick() }) else onClick)
+        .combinedClickable(i, null, enabled, label, role, onLongClick = hold, onClick = if (tick != null) ({ if (host.library.data.value.settings.touchFeel) { tick.tick(); tick.touchSound() }; onClick() }) else onClick)
         .let { m -> if (hold != null) m.pointerInput(hold) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; hold() } } } } else m }
 }
 
@@ -110,12 +110,12 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
 fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
     val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
-    val a = if (p.pure) (if (strong) 0.62f else 0.46f) else if (p.dark) (if (strong) 0.70f else 0.49f) else if (strong) 0.68f else 0.48f
+    val a = if (p.pure) (if (strong) 0.58f else 0.40f) else if (p.dark) (if (strong) 0.60f else 0.40f) else if (strong) 0.58f else 0.40f
     // Richer first, then a ceiling (dark) or a floor (light) for the brightness, then the tint. Greys stay grey, and it is one pass on the chip.
     val tints = remember(tint, a, p.dark) { listOf(if (p.dark) HazeTint(Color(0xFF333333), BlendMode.ColorDodge) else HazeTint(Color(0xFFCCCCCC), BlendMode.ColorBurn), if (p.dark) HazeTint(Color(0xFF757575), BlendMode.Darken) else HazeTint(Color(0xFFB3B3B3), BlendMode.Lighten), HazeTint(tint.copy(alpha = a))) }
     // The shadow lies below the pane and the pane is opaque to it. On true black nobody would see one. A light pane gets a hair of shade outside its rim.
     val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)
-    val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 60.dp else 48.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.025f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
+    val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 28.dp else 20.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.012f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
     m.reflectiveRim(shape, p.dark)
 }
 

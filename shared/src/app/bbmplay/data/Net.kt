@@ -47,10 +47,10 @@ internal class AppDns(
     }
 }
 
-/** Shared network settings for 1-wave's OkHttp clients. */
+/** Shared network settings for R Beat's OkHttp clients. */
 object Net {
     const val BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-    const val APP = "1-wave"
+    const val APP = "R Beat"
     @Volatile var cacheDir: File? = null
 
     // Separate dispatcher and no disk cache for DNS requests. POST keeps names out of URLs.

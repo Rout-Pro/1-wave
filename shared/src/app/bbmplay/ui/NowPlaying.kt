@@ -110,7 +110,7 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
 @Composable fun TimeText(pos: State<Long>, dur: Long, drag: State<Float?>? = null, live: Boolean = false, left: Boolean = false, style: TextStyle = Type.small, color: Color = paint.faint) { val words by remember(dur, live, left) { derivedStateOf { val at = drag?.value?.let { (it * dur).toLong() } ?: pos.value; if (live) "LIVE" else if (left) "-" + time((dur - at).coerceAtLeast(0)) else time(at) } }; if (live) T(words, style, color = color) else Rolling(words, style, color) }
 
 @Composable fun Heart(t: Track, size: Dp = 44.dp, color: Color = paint.text) { val app = LocalApp.current; val d by app.library.data.collectAsState(); val on = remember(d.liked, t.id) { d.liked.any { it.id == t.id } }; val z = remember { Animatable(1f) }; val sc = rememberCoroutineScope(); val menu = LocalMenu.current; var spot by remember { mutableStateOf<Offset?>(null) }
-    RoundB(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) "Remove from liked songs" else "Like", size, size * 0.56f, if (on) Color(0xFFFF4D6D) else color, modifier = Modifier.onGloballyPositioned { if (it.isAttached) spot = it.boundsInRoot().center }.graphicsLayer { scaleX = z.value; scaleY = z.value }, hold = if (t.live) null else ({ menu(Menu.Add(listOf(t))) })) { app.like(t, spot); app.platform.tick(); if (!on) sc.launch { z.animateTo(1.35f, tween(110)); z.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 400f)) } } }
+    RoundB(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) "Remove from liked songs" else "Like", size, size * 0.56f, if (on) Color(0xFFFF4D6D) else color, modifier = Modifier.onGloballyPositioned { if (it.isAttached) spot = it.boundsInRoot().center }.graphicsLayer { scaleX = z.value; scaleY = z.value }, hold = if (t.live) null else ({ menu(Menu.Add(listOf(t))) })) { app.like(t, spot); if (!on) sc.launch { z.animateTo(1.35f, tween(110)); z.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 400f)) } } }
 
 /** The song's picture, in the way the listener likes it. */
 @Composable fun StageView(t: Track, side: Dp, modifier: Modifier = Modifier) { val app = LocalApp.current; val s by app.player.state.collectAsState(); val d by app.library.data.collectAsState(); val still = LocalStill.current
@@ -131,7 +131,7 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
         Box(Modifier.size(side * 0.90f).align(Alignment.Center).graphicsLayer { val o = out.value; val z = 0.84f + 0.16f * o; scaleX = z; scaleY = z; translationX = size.width * 0.17f * (1 - o) }
             .pointerInput(dur, t.live) { if (dur <= 0 || t.live) return@pointerInput; var from = 0f; var sum = 0f; var was = 0f; fun angle(o: Offset) = atan2(o.y - size.height / 2f, o.x - size.width / 2f) * 180 / PI.toFloat()
                 // One turn is twenty seconds of music.
-                detectDragGestures({ from = app.player.positionMs.toFloat(); sum = 0f; was = angle(it); hand.value = from; app.platform.tick() }, { hand.value?.let { app.player.seek(it.toLong()) }; hand.value = null }, { hand.value = null }) { c, _ -> c.consume(); val a = angle(c.position); var d = a - was; if (d > 180) d -= 360; if (d < -180) d += 360; was = a; sum += d; turn.floatValue = (turn.floatValue + d).mod(360f); hand.value = (from + sum / 360 * 20_000).coerceIn(0f, (dur.toFloat() - 500).coerceAtLeast(0f)) } }) {
+                detectDragGestures({ from = app.player.positionMs.toFloat(); sum = 0f; was = angle(it); hand.value = from; app.feel() }, { hand.value?.let { app.player.seek(it.toLong()) }; hand.value = null }, { hand.value = null }) { c, _ -> c.consume(); val a = angle(c.position); var d = a - was; if (d > 180) d -= 360; if (d < -180) d += 360; was = a; sum += d; turn.floatValue = (turn.floatValue + d).mod(360f); hand.value = (from + sum / 360 * 20_000).coerceIn(0f, (dur.toFloat() - 500).coerceAtLeast(0f)) } }) {
             Box(Modifier.fillMaxSize().shadow(26.dp, CircleShape, spotColor = Color.Black, ambientColor = Color.Black).graphicsLayer { rotationZ = turn.floatValue; if (whole) compositingStrategy = CompositingStrategy.Offscreen }.clip(CircleShape).drawBehind { drawCircle(Color(0xFF0B0B0D)); val r = size.minDimension / 2; for (i in 0..34) drawCircle(Color.White.copy(if (i % 6 == 0) 0.085f else 0.032f), r * (0.45f + i * 0.0155f), style = Stroke(1.2f)); drawCircle(Color.Black, r * 0.985f, style = Stroke(r * 0.02f)) }, contentAlignment = Alignment.Center) {
                 Art(tr.art, Modifier.fillMaxSize(0.43f).border(2.dp, Color.Black.copy(0.35f), CircleShape), CircleShape, 700); Box(Modifier.size(side * 0.022f).clip(CircleShape).background(Color(0xFFECECEF))) }
             // The light in the room doesn't turn with the record.
@@ -409,7 +409,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
                 if (!open || h > 420.dp) Transport(if (open) 46.dp else if (h < 360.dp) 52.dp else 60.dp, f); if (h > 300.dp) tools() } }
         else { val view = nav.side; val y = remember { Animatable(0f) }; val sc = rememberCoroutineScope(); Column(Modifier.graphicsLayer { translationY = y.value; val z = 1f - (y.value / 6000f).coerceIn(0f, 0.08f); scaleX = z; scaleY = z }.pointerInput(view) { if (view == "lyrics" || view == "queue") return@pointerInput; detectVerticalDragGestures(onDragEnd = { if (y.value > 90.dp.toPx()) close() else if (y.value < -50.dp.toPx()) nav.side = "queue"; sc.launch { y.animateTo(0f, Springs.settle) } }, onDragCancel = { sc.launch { y.animateTo(0f, Springs.settle) } }) { _, d -> sc.launch { y.snapTo((y.value + d * if (y.value + d < 0) 0.35f else 1f)) } } }) { PlayerHeader(t, close, view == "lyrics" || view == "queue"); val small = h < 640.dp
             AnimatedContent(view, Modifier.weight(1f).pointerInput(Unit) { // Sideways from one face to the next and back.
-                var x = 0f; detectHorizontalDragGestures(onDragStart = { x = 0f }, onDragEnd = { if (abs(x) > 56.dp.toPx()) { val l = listOf("cover", "lyrics", "queue"); val at = l.indexOf(nav.side).coerceAtLeast(0); val to = at + if (x < 0) 1 else -1; if (to in l.indices) { nav.side = l[to]; app.platform.tick() } } }) { c, d -> c.consume(); x += d } }, transitionSpec = { (fadeIn(tween(260)) + scaleIn(spring(0.9f, 300f), 0.97f)) togetherWith fadeOut(tween(160)) }, label = "view") { v -> when (v) { "queue" -> Column { Small(t); QueueView(Modifier.weight(1f)) }; "lyrics" -> Column { Small(t); LyricsView(t, Modifier.weight(1f), size = if (small) 23f else 27f) }
+                var x = 0f; detectHorizontalDragGestures(onDragStart = { x = 0f }, onDragEnd = { if (abs(x) > 56.dp.toPx()) { val l = listOf("cover", "lyrics", "queue"); val at = l.indexOf(nav.side).coerceAtLeast(0); val to = at + if (x < 0) 1 else -1; if (to in l.indices) { nav.side = l[to]; app.feel() } } }) { c, d -> c.consume(); x += d } }, transitionSpec = { (fadeIn(tween(260)) + scaleIn(spring(0.9f, 300f), 0.97f)) togetherWith fadeOut(tween(160)) }, label = "view") { v -> when (v) { "queue" -> Column { Small(t); QueueView(Modifier.weight(1f)) }; "lyrics" -> Column { Small(t); LyricsView(t, Modifier.weight(1f), size = if (small) 23f else 27f) }
                 else -> Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) { val side = min((w - 52.dp).value, (h - if (small) 358.dp else 420.dp).value).coerceIn(92f, 460f).dp; StageView(t, side, Modifier.tap(RoundedCornerShape(28.dp), sink = 0.985f, ring = false, label = "Show lyrics") { nav.side = "lyrics" })
                     Column { TitleBlock(t, w > 500.dp, Modifier.fillMaxWidth())
                         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -489,7 +489,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         RoundB(if (LocalForm.current == Form.Desk) Icons.Rounded.Tune
             else if (data.settings.volume == 0f) Icons.AutoMirrored.Rounded.VolumeOff
             else Icons.AutoMirrored.Rounded.VolumeUp,
-            if (LocalForm.current == Form.Desk) "Controls" else "1-wave volume and controls", 48.dp, 23.dp, hold = { menu(Menu.StudioMenu) }) { menu(Menu.Controls) }
+            if (LocalForm.current == Form.Desk) "Controls" else "R Beat volume and controls", 48.dp, 23.dp, hold = { menu(Menu.StudioMenu) }) { menu(Menu.Controls) }
         if (app.platform.floats) RoundB(Icons.Rounded.PictureInPictureAlt, "Small player", 48.dp, 23.dp) { app.platform.float() }
         RoundB(Icons.Rounded.MoreHoriz, "More", 48.dp, 25.dp) { menu(Menu.ForSong(t, playing = true)) }
         }
@@ -528,12 +528,12 @@ internal fun AppVolume(modifier: Modifier = Modifier) {
     }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("1-wave volume", Type.item, Modifier.weight(1f), lines = 2)
+            T("R Beat volume", Type.item, Modifier.weight(1f), lines = 2)
             T(if (percent == 0) "Muted" else percent.toString() + "%", Type.item, color = p.accent)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             StepButton("−", "Decrease app volume by one percent", -1)
-            Slide(v, 0f..1f, "1-wave volume", Modifier.weight(1f).height(48.dp), step = 0.01f) { level ->
+            Slide(v, 0f..1f, "R Beat volume", Modifier.weight(1f).height(48.dp), step = 0.01f) { level ->
                 val next = (level * 100).roundToInt().coerceIn(0, 100) / 100f
                 if (next != app.library.data.value.settings.volume) app.player.volume(next)
             }
@@ -544,7 +544,7 @@ internal fun AppVolume(modifier: Modifier = Modifier) {
             Pill("Mute", Icons.AutoMirrored.Rounded.VolumeOff, percent == 0) { app.player.volume(0f) }
         }
         T(if (data.sound.exact) "Exact USB output may bypass app volume. Use the DAC controls."
-            else "Only affects 1-wave. Use − and + for quiet listening.",
+            else "Only affects R Beat. Use − and + for quiet listening.",
             Type.small, Modifier.padding(horizontal = 12.dp), color = p.soft, lines = 3)
     }
 }

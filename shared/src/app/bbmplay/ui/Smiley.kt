@@ -35,7 +35,7 @@ private class Mien(open: Float = 0f) { val yaw = Animatable(0f); val pitch = Ani
     suspend fun look(x: Float, y: Float) = coroutineScope { launch { m.yaw.animateTo(x, spring(0.55f, 130f)) }; launch { m.pitch.animateTo(y, spring(0.55f, 130f)) } }
     // Three touches make a round: the tongue comes out and stays, then a beaming smile, then the face as it always is. A new touch takes over from wherever the last movement was.
     var mood by rememberSaveable { mutableIntStateOf(0) }; val names = listOf("Quiet face", "Tongue out", "Big smile")
-    fun touch() { mood = (mood + 1) % 3; app.platform.tick(); val side = if (turn++ % 2 == 0) 1f else -1f; act?.cancel(); act = sc.launch { coroutineScope {
+    fun touch() { mood = (mood + 1) % 3; app.feel(); val side = if (turn++ % 2 == 0) 1f else -1f; act?.cancel(); act = sc.launch { coroutineScope {
         // The ball gives under the finger and springs back.
         launch { m.wide.animateTo(if (mood == 1) 0.86f else 0.91f, tween(70)); m.wide.animateTo(1f, spring(0.26f, 380f)) }
         when (mood) {
@@ -99,7 +99,7 @@ private fun heart(o: Offset, z: Float) = Path().apply { moveTo(o.x, o.y + z * 0.
         try { fly.snapTo(0f); m.kiss.snapTo(0f); m.wink.snapTo(0f); m.joy.snapTo(0f); m.lid.snapTo(0f); near.snapTo(1f)
             coroutineScope { launch { turn.snapTo(-50f); turn.animateTo(0f, spring(0.45f, 150f)) }; launch { m.roll.snapTo(16f); m.roll.animateTo(0f, spring(0.4f, 160f)) }; launch { m.joy.animateTo(1f, tween(200)) }; launch { m.beam.animateTo(1f, tween(200)) }; out.animateTo(1f, spring(0.58f, 210f, 0.02f)) }
             coroutineScope { launch { m.beam.animateTo(0f, tween(110)) }; launch { m.joy.animateTo(0.5f, tween(140)) }; launch { m.wink.animateTo(1f, tween(140)) }; launch { m.roll.animateTo(-9f, spring(0.5f, 260f)) }; launch { m.kiss.animateTo(1.15f, spring(0.5f, 420f)); m.kiss.animateTo(1f, tween(90)) }; near.animateTo(0.92f, tween(150)) }
-            app.platform.tick(); coroutineScope { launch { fly.animateTo(1f, tween(950, easing = LinearOutSlowInEasing)) }; launch { near.animateTo(1.24f, spring(0.42f, 420f)); near.animateTo(1f, spring(0.6f, 200f)) }
+            app.feel(); coroutineScope { launch { fly.animateTo(1f, tween(950, easing = LinearOutSlowInEasing)) }; launch { near.animateTo(1.24f, spring(0.42f, 420f)); near.animateTo(1f, spring(0.6f, 200f)) }
                 launch { delay(430); launch { m.kiss.animateTo(0f, tween(150)) }; launch { m.wink.animateTo(0f, tween(160)) }; launch { m.beam.animateTo(0.8f, tween(200)) }; launch { m.joy.animateTo(1f, tween(200)) }; m.roll.animateTo(0f, spring(0.5f, 160f)) } }
             coroutineScope { launch { turn.animateTo(35f, tween(260, easing = FastOutLinearInEasing)) }; out.animateTo(0f, tween(270, easing = FastOutLinearInEasing)) }
         } finally { on = false } }

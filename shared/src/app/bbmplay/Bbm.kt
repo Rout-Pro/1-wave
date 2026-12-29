@@ -51,7 +51,7 @@ interface Platform {
     suspend fun store(song: File, t: Track, codec: String, place: String = ""): String
     fun remove(file: String)
     /** Where songs can be kept: the music folder first, then cards, sticks and other drives. */
-    fun places(): List<Place> = listOf(Place("", "Music/1-wave")); fun placed(id: String): Place = places().let { l -> l.firstOrNull { it.id == id } ?: Place(id, id) }
+    fun places(): List<Place> = listOf(Place("", "Music/R Beat")); fun placed(id: String): Place = places().let { l -> l.firstOrNull { it.id == id } ?: Place(id, id) }
     /** Any other folder, chosen in the system's own window. */
     val picksPlace: Boolean get() = false; fun pickPlace(done: (String) -> Unit) = pickFolder(done)
     /** Shows a kept song in the system's file manager; without one, the folder. */
@@ -68,6 +68,8 @@ interface Platform {
     /** The name of the file for this device in a release, or null when it updates another way. */
     fun updateFile(names: List<String>): String? = null
     fun tick() {}
+    /** The soft click of a touch, where the system allows it. */
+    fun touchSound() {}
     /** The app's mark, as a picture. */
     fun badge(): androidx.compose.ui.graphics.ImageBitmap
     /** A player of its own over the lock screen: whether there is one, whether the system lets it open, and the way to that permission. */
@@ -115,6 +117,8 @@ class Bbm(val platform: Platform) {
     /** Where a folding phone bends while it stands half open, in pixels of the window; null when it lies flat. */
     var fold by mutableStateOf<Fold?>(null)
     val toasts = mutableStateListOf<Pair<Long, String>>()
+    /** Touch sound and vibration, when the user wants them. */
+    fun feel() { if (library.data.value.settings.touchFeel) platform.tick() }
     fun say(text: String) { val k = System.nanoTime(); if (toasts.lastOrNull()?.second == text) return; toasts += k to text; scope.launch { delay(2600); toasts.removeAll { it.first == k } } }
     /** Own music, read once and again on request. */
     /** On a car's screen right now. */
@@ -190,6 +194,7 @@ sealed interface Page {
     data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object Rotation : Page; data object SettingsPage : Page
     data object Licences : Page
     data object About : Page
+    data object Room : Page
     data class ImportPage(val link: String = "") : Page
 }
 val Tabs = listOf(Page.Home, Page.Explore, Page.Mine)
@@ -393,7 +398,7 @@ class Updates(private val app: Bbm) {
     /** Runs on when the window is closed, and after a break in the network. What the user started by hand is installed at once; what came by itself waits to be asked. */
     fun fetch(byHand: Boolean = true) { if (byHand) hand = true
         val r = found ?: return; if (job?.isActive == true || installing || ready != null) return; hand = byHand; progress = (got.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); note = null
-        if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "1-wave ${r.version}", progress ?: 0f, 0L, false, update = true))
+        if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "R Beat ${r.version}", progress ?: 0f, 0L, false, update = true))
         job = app.scope.launch {
             try {
                 val part = File(dir, "${r.version}-${r.file}.part"); val f = File(dir, r.file)
@@ -403,7 +408,7 @@ class Updates(private val app: Bbm) {
                         Net.media.newCall(Net.request(r.url, if (from > 0) mapOf("Range" to "bytes=$from-") else emptyMap())).execute().use { x -> if (!x.isSuccessful) throw HttpError(x.code, r.url); val on = x.code == 206
                             if (on && x.header("Content-Range")?.startsWith("bytes $from-") != true) throw java.io.IOException("Unexpected update range")
                             var n = if (on) from else 0L; val b = ByteArray(1 shl 16); var told = 0L; var mark = n; var at = System.nanoTime(); var pace = 0.0
-                            java.io.FileOutputStream(part, on).use { o -> val i = x.body.byteStream(); while (true) { val k = i.read(b); if (k < 0) { if (n < r.size) throw java.io.EOFException("Incomplete update"); break }; ensureActive(); if (n + k > r.size) throw java.io.IOException("Unexpected update size"); o.write(b, 0, k); n += k; if (n > furthest) { furthest = n; misses = 0 }; val now = System.nanoTime(); if (now - told > 200_000_000L || n >= r.size) { told = now; val dt = (now - at) / 1e9; if (dt > 0.5) { val v = (n - mark) / dt; pace = if (pace == 0.0) v else pace * 0.6 + v * 0.4; mark = n; at = now }; val s = pace.toLong(); withContext(Dispatchers.Main) { got = n; speed = s; progress = (n.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "1-wave ${r.version}", progress ?: 0f, s, false, update = true)) } } } } }
+                            java.io.FileOutputStream(part, on).use { o -> val i = x.body.byteStream(); while (true) { val k = i.read(b); if (k < 0) { if (n < r.size) throw java.io.EOFException("Incomplete update"); break }; ensureActive(); if (n + k > r.size) throw java.io.IOException("Unexpected update size"); o.write(b, 0, k); n += k; if (n > furthest) { furthest = n; misses = 0 }; val now = System.nanoTime(); if (now - told > 200_000_000L || n >= r.size) { told = now; val dt = (now - at) / 1e9; if (dt > 0.5) { val v = (n - mark) / dt; pace = if (pace == 0.0) v else pace * 0.6 + v * 0.4; mark = n; at = now }; val s = pace.toLong(); withContext(Dispatchers.Main) { got = n; speed = s; progress = (n.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "R Beat ${r.version}", progress ?: 0f, s, false, update = true)) } } } } }
                         if (part.length() < r.size) throw java.io.IOException("The network stopped") } catch (e: CancellationException) { throw e } catch (e: java.io.IOException) { ensureActive(); if (++misses > 5) throw e; delay(1500L * misses) }
                     ensureActive(); if (sum(part) != r.sha) { part.delete(); withContext(Dispatchers.Main) { got = 0 }; throw java.io.IOException("The file arrived damaged") }
                     f.delete(); if (!part.renameTo(f)) throw java.io.IOException("There is no room for the file")
@@ -414,7 +419,7 @@ class Updates(private val app: Bbm) {
         }
     }
     private fun plain(e: Exception) = if (e is java.net.UnknownHostException) "no connection" else e.message ?: "try again"
-    companion object { const val REPO = "xskysharma/1-wave"
+    companion object { const val REPO = "Rout-Pro/1-wave"
         fun newer(a: String, b: String): Boolean { fun p(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
             val x = p(a); val y = p(b); for (i in 0 until maxOf(x.size, y.size)) { val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0); if (d != 0) return d > 0 }; return false } }
 }
