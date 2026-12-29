@@ -1,0 +1,71 @@
+name: Build 1-wave APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+      - name: Restore permanent signing (fail hard, no debug fallback)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v:-}" ]; then echo "::error::Missing signing secret $v"; exit 1; fi
+          done
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore/release.jks
+          {
+            echo "storeFile=keystore/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore/keystore.properties
+          test -s keystore/release.jks
+      - name: Build native audio tools for both ARM targets
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          for arch in arm64 arm; do
+            abi=arm64-v8a
+            if [ "$arch" = arm ]; then abi=armeabi-v7a; fi
+            bash packaging/sound.sh android-$arch android/src/main/jniLibs/$abi/libffmpeg.so "$RUNNER_TEMP/native"
+          done
+      - name: Build signed phone release APK
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon --max-workers=2 :android:assemblePhoneRelease
+          ls -la android/build/outputs/apk/phone/release/
+          apk=$(ls android/build/outputs/apk/phone/release/*.apk | grep -v unsigned || true)
+          if [ -z "$apk" ]; then echo "::error::No signed APK produced (unsigned only)"; exit 1; fi
+          for abi in arm64-v8a armeabi-v7a; do
+            unzip -Z1 "$apk" | grep -Fx "lib/$abi/libffmpeg.so"
+          done
+          mkdir -p out
+          cp "$apk" out/1Wave-arm64.apk
+          ls -l out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: 1wave-apk
+          path: out/1Wave-arm64.apk
+          if-no-files-found: error
