@@ -234,6 +234,61 @@ class Droid(private val c: Context) : Platform, CarOptions {
             else @Suppress("DEPRECATION") v.vibrate(14)
         }
     } }
+    // Head tracking from the phone's own rotation sensor (not earbuds): yaw becomes orbit pan.
+    private var headListener: android.hardware.SensorEventListener? = null
+    override fun headTrack(on: Boolean) { runCatching {
+        val sm = c.getSystemService(android.hardware.SensorManager::class.java) ?: return
+        headListener?.let { sm.unregisterListener(it) }; headListener = null
+        app.bbmplay.audio.SpatialHead.on = on; if (!on) { app.bbmplay.audio.SpatialHead.pan = 0.0; return }
+        val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR) ?: return
+        var base: Float? = null
+        val l = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                val m = FloatArray(9); android.hardware.SensorManager.getRotationMatrixFromVector(m, e.values)
+                val o = FloatArray(3); android.hardware.SensorManager.getOrientation(m, o)
+                val yaw = o[0]; val b = base ?: yaw.also { base = it }
+                var d = (yaw - b).toDouble(); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI
+                app.bbmplay.audio.SpatialHead.pan = (d * 1.6).coerceIn(-1.0, 1.0)
+            }
+            override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+        }
+        headListener = l; sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+    } }
+    // Sleep sounds: synthesized filtered noise (rain/wind/ocean/fire), mixed live, no files, no server.
+    @Volatile private var sleepMix = FloatArray(4); @Volatile private var sleepThread: Thread? = null
+    override fun sleepSounds(rain: Float, wind: Float, ocean: Float, fire: Float) {
+        sleepMix = floatArrayOf(rain, wind, ocean, fire)
+        if (sleepMix.all { it <= 0f }) return
+        if (sleepThread?.isAlive == true) return
+        sleepThread = Thread {
+            runCatching {
+                val rate = 44100
+                val track = android.media.AudioTrack.Builder()
+                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(rate).setTransferMode(android.media.AudioTrack.MODE_STREAM).build()
+                track.play()
+                val rnd = kotlin.random.Random(11); var lp1 = 0.0; var lp2 = 0.0; var lp3 = 0.0; var t = 0.0; var crackle = 0.0
+                val buf = ShortArray(2048)
+                while (sleepMix.any { it > 0f }) {
+                    val m = sleepMix
+                    for (i in buf.indices) {
+                        t += 1.0 / rate; val n = rnd.nextDouble(-1.0, 1.0)
+                        lp1 += (n - lp1) * 0.22; lp2 += (n - lp2) * 0.015; lp3 += (n - lp3) * 0.004
+                        if (rnd.nextFloat() < 0.0006f) crackle = rnd.nextDouble(0.4, 1.0)
+                        crackle *= 0.94
+                        val rainV = (n * 0.35 + lp1 * 0.65) * m[0] * 0.20
+                        val windV = lp2 * (0.7 + 0.3 * kotlin.math.sin(t * 0.23)) * m[1] * 0.9
+                        val oceanV = lp3 * (0.55 + 0.45 * kotlin.math.sin(t * 0.42)) * m[2] * 1.6
+                        val fireV = (lp1 * 0.25 + crackle * n * 0.5) * m[3] * 0.35
+                        buf[i] = ((rainV + windV + oceanV + fireV).coerceIn(-0.9, 0.9) * 32767).toInt().toShort()
+                    }
+                    if (track.write(buf, 0, buf.size) < 0) break
+                }
+                track.stop(); track.release()
+            }
+        }.apply { isDaemon = true; start() }
+    }
     @Volatile private var clickTrack: android.media.AudioTrack? = null
     override fun touchSound() { runCatching {
         var track = clickTrack

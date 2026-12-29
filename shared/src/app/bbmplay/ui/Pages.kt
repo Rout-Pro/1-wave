@@ -54,7 +54,7 @@ fun PageView(page: Page, modifier: Modifier = Modifier) = Box(modifier.fillMaxSi
     when (page) {
         Page.Home -> HomePage(); Page.Explore -> ExplorePage(); Page.Mine -> MinePage()
         is Page.Opened -> OpenedPage(page.card); is Page.ArtistPage -> ArtistView(page); is Page.Listing -> ListingPage(page.title, page.more); is Page.Mine2 -> MineList(page.what); is Page.OwnList -> OwnListPage(page.id)
-        Page.RadioPage -> RadioView(); Page.ConcertsPage -> ConcertsView(); Page.Studio -> StudioView(Modifier.widthIn(max = 1180.dp), PaddingValues(top = LocalHead.current + 14.dp, bottom = LocalFoot.current + 24.dp)); Page.Rotation -> LookBack(); Page.SettingsPage -> SettingsView(); is Page.ImportPage -> ImportView(page.link); Page.Licences -> LicencesView(); Page.About -> AboutView(); Page.Room -> RoomView()
+        Page.RadioPage -> RadioView(); Page.ConcertsPage -> ConcertsView(); Page.Studio -> StudioView(Modifier.widthIn(max = 1180.dp), PaddingValues(top = LocalHead.current + 14.dp, bottom = LocalFoot.current + 24.dp)); Page.Rotation -> LookBack(); Page.SettingsPage -> SettingsView(); is Page.ImportPage -> ImportView(page.link); Page.Licences -> LicencesView(); Page.About -> AboutView(); Page.Room -> RoomView(); Page.Extras -> ExtrasView()
     }
 }
 @Composable fun pads() = PaddingValues(top = LocalHead.current + 12.dp, bottom = LocalFoot.current + 28.dp)
@@ -139,6 +139,13 @@ private fun HomeFeed(regionKey: String) {
         if (form != Form.Phone) item {
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)); HomeUpdates() } } }
         item { RoomCard() }
+        item { val p = paint; val sh = RoundedCornerShape(26.dp)
+            Row(Modifier.padding(horizontal = side()).fillMaxWidth().pane(sh).tap(sh, sink = 0.985f, label = "R Beat Extras") { app.nav.go(Page.Extras) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF59E0B)))), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Bolt, 28.dp, Color.White) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) { T("R Beat Extras", Type.head); T("Pro Studio, 3D Spatial, AI DJ, Concert Live, Sleep Sounds, Wrapped Film", Type.small, color = p.soft, lines = 2) }
+                Spacer(Modifier.width(10.dp)); Pill("Open", filled = true) { app.nav.go(Page.Extras) }
+            } }
         item { ContinueCard() }
         if (mood == null) {
             val artists = lately.artists.take(12)

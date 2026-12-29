@@ -77,6 +77,8 @@ jobs:
           - Home par Listen Together Room card (create/join RB-XXXXXX). Room server NOT CONFIGURED: live sync abhi nahi.
           - Touch sound + vibration har tap par (system setting par depend nahi), Settings toggle.
           - Good morning/night greeting hata diya.
+          - R Beat Extras: Pro Studio, 3D Spatial Pro, AI DJ Pro, Smart Crossfade, Glass Theme Studio, Offline AI Playlist, Concert Live, Headphone Tuning, Sleep Sound Studio, Wrapped Film.
+          - Preview-premium design, update popup Update Now/Later (dismissed version dobara nahi).
           - R Beat branding, Developed by Gyan."
           gh release upload v2.2.0 out/RBeat-v2.2.0-arm64.apk --clobber
           ls -l out/

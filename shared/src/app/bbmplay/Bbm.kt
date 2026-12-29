@@ -70,6 +70,8 @@ interface Platform {
     fun tick() {}
     /** The soft click of a touch, where the system allows it. */
     fun touchSound() {}
+    /** Phone-rotation head tracking for 3D Spatial (writes SpatialHead.pan). */ fun headTrack(on: Boolean) {}
+    /** Synthesized sleep sounds mix 0..1 each; all zero stops. */ fun sleepSounds(rain: Float, wind: Float, ocean: Float, fire: Float) {}
     /** The app's mark, as a picture. */
     fun badge(): androidx.compose.ui.graphics.ImageBitmap
     /** A player of its own over the lock screen: whether there is one, whether the system lets it open, and the way to that permission. */
@@ -195,6 +197,7 @@ sealed interface Page {
     data object Licences : Page
     data object About : Page
     data object Room : Page
+    data object Extras : Page
     data class ImportPage(val link: String = "") : Page
 }
 val Tabs = listOf(Page.Home, Page.Explore, Page.Mine)
@@ -367,9 +370,16 @@ class Downloads(private val app: Bbm) {
 class Updates(private val app: Bbm) {
     data class Release(val version: String, val notes: String, val file: String, val url: String, val size: Long, val sha: String)
     var found by mutableStateOf<Release?>(null); var progress by mutableStateOf<Float?>(null); var shown by mutableStateOf(false); /** The floating card is up. */ var card by mutableStateOf(false); var installing by mutableStateOf(false); var note by mutableStateOf<String?>(null)
+    private var lastLook = 0L
+    /** Later: this version never pops again; a newer one still will. */
+    fun later() { card = false; found?.let { r -> app.library.settings { it.copy(dismissedUpdate = r.version) } } }
     suspend fun look(quiet: Boolean) {
         // The file that is being installed must not be put away by a look in between.
         if (installing) return
+        // Foreground re-checks are throttled: at most one quiet look per half hour.
+        val nowMs = System.currentTimeMillis()
+        if (quiet && lastLook > 0 && nowMs - lastLook < 30 * 60_000L) return
+        lastLook = nowMs
         if (job?.isActive == true) { if (!quiet) shown = true; return }
         try {
             val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
@@ -384,7 +394,7 @@ class Updates(private val app: Bbm) {
     private val dir get() = File(app.platform.cache, "update"); private var offered = ""; private var hand = false
     private fun sum(f: File): String { val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }; return md.digest().joinToString("") { "%02x".format(it) } }
     /** Says once that there is something new, and once that it is ready; what was put aside stays aside until the next start. */
-    private fun offer() { val r = found ?: return; val k = "${r.sha}${ready != null}"; if (offered == k) return; offered = k; card = true; if (ready != null && !app.platform.front) app.platform.updateReady(r.version) }
+    private fun offer() { val r = found ?: return; if (app.library.data.value.settings.dismissedUpdate == r.version && ready == null) return; val k = "${r.sha}${ready != null}"; if (offered == k) return; offered = k; card = true; if (ready != null && !app.platform.front) app.platform.updateReady(r.version) }
     /** Waits for the download that runs, if one does. */
     suspend fun join() { job?.join() }
     /** The system has said how the installation went; null when the user turned it down. */

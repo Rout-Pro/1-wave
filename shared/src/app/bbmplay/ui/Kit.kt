@@ -123,7 +123,7 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modi
     // sampled backdrop to a flat slab, so the blur inside the dock pill was invisible.
     // Scrim ~0.30 keeps words readable while shapes behind stay clearly dhundhle (blurred),
     // never so transparent that the pill reads as a hole.
-    val a = if (p.pure) (if (strong) 0.46f else 0.34f) else if (p.dark) (if (strong) 0.44f else 0.30f) else if (strong) 0.50f else 0.36f
+    val a = ((if (p.pure) (if (strong) 0.46f else 0.34f) else if (p.dark) (if (strong) 0.44f else 0.30f) else if (strong) 0.50f else 0.36f) * LocalApp.current.library.data.collectAsState().value.settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.12f, 0.72f)
     val tints = remember(tint, a) { listOf(HazeTint(tint.copy(alpha = a))) }
     // The shadow lies below the pane and the pane is opaque to it. On true black nobody would see one. A light pane gets a hair of shade outside its rim.
     val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)

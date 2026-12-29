@@ -51,7 +51,7 @@ private fun Updates.line() = note ?: if (installing) "Installing the verified up
 
 /** The one thing to do next, in the same place all the way: fetch, pause, install. */
 @Composable internal fun NextStep(modifier: Modifier = Modifier, big: Boolean = false) { val u = LocalApp.current.updates
-    if (u.installing) Box(modifier.height(if (big) 48.dp else 38.dp), contentAlignment = Alignment.Center) { LoadMark(22.dp, paint.accent) } else if (u.progress != null) Pill("Pause", Icons.Rounded.Pause, big = big, modifier = modifier) { u.stop() } else if (u.ready != null) Pill("Install", if (big) Icons.Rounded.Check else null, true, big, modifier) { u.install() } else Pill(if (u.got > 0) "Resume" else "Download", if (big) Icons.Rounded.SystemUpdateAlt else null, true, big, modifier) { u.fetch() } }
+    if (u.installing) Box(modifier.height(if (big) 48.dp else 38.dp), contentAlignment = Alignment.Center) { LoadMark(22.dp, paint.accent) } else if (u.progress != null) Pill("Pause", Icons.Rounded.Pause, big = big, modifier = modifier) { u.stop() } else if (u.ready != null) Pill("Install", if (big) Icons.Rounded.Check else null, true, big, modifier) { u.install() } else Pill(if (u.got > 0) "Resume" else "Update Now", if (big) Icons.Rounded.SystemUpdateAlt else null, true, big, modifier) { u.fetch() } }
 
 /** A new version at the head of the settings. */
 @Composable fun UpdateRow(modifier: Modifier = Modifier, slim: Boolean = false) { val u = LocalApp.current.updates; val p = paint; val menu = LocalMenu.current; val sh = RoundedCornerShape(24.dp)
@@ -64,11 +64,11 @@ private fun Updates.line() = note ?: if (installing) "Installing the verified up
         Column(Modifier.offset { IntOffset(0, y.value.roundToInt()) }.widthIn(max = 460.dp).fillMaxWidth().pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = { if (y.value > 46.dp.toPx()) u.card = false else sc.launch { y.animateTo(0f, Springs.settle) } }, onDragCancel = { sc.launch { y.animateTo(0f, Springs.settle) } }) { c, d -> c.consume(); sc.launch { y.snapTo((y.value + d).coerceAtLeast(-8.dp.toPx())) } } }
             .shadow(26.dp, sh, spotColor = Color.Black.copy(0.4f), ambientColor = Color.Black.copy(0.25f)).tap(sh, sink = 0.985f, label = "R Beat ${u.head()}. What is new") { menu(Menu.Update) }.glass(sh, strong = true).padding(18.dp)) {
         Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(38.dp, 4.dp).clip(CircleShape).background(p.text.copy(.20f)))
-            Row(verticalAlignment = Alignment.CenterVertically) { Coming(48.dp); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { T("R Beat ${u.head()}", Type.item.copy(fontSize = 16.sp), lines = 2); T(u.line(), Type.small.copy(fontFeatureSettings = "tnum"), color = p.soft, lines = 2) }; RoundB(Icons.Rounded.Close, "Later", 42.dp, 20.dp, p.soft, p.text.copy(0.09f)) { u.card = false } }
+            Row(verticalAlignment = Alignment.CenterVertically) { Coming(48.dp); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { T("R Beat ${u.head()}", Type.item.copy(fontSize = 16.sp), lines = 2); T(u.line(), Type.small.copy(fontFeatureSettings = "tnum"), color = p.soft, lines = 2) }; RoundB(Icons.Rounded.Close, "Later", 42.dp, 20.dp, p.soft, p.text.copy(0.09f)) { u.later() } }
             u.progress?.let { fraction ->
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.text.copy(alpha = 0.12f)).semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) }) {
                     Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(p.accent))
                 }
             }
-            Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("What's new", modifier = Modifier.weight(1f)) { menu(Menu.Update) }; NextStep(Modifier.weight(1.25f)) } } } }
+            Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("Later", modifier = Modifier.weight(1f)) { u.later() }; NextStep(Modifier.weight(1.25f)) } } } }

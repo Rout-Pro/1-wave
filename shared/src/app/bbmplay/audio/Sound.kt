@@ -35,6 +35,15 @@ data class SoundSettings(
     val speed: Float = 1f,
     val pitch: Float = 1f,
     val crossfade: Int = 0,
+    /** Compressor amount 0..1 (limiter always guards the top). */
+    val comp: Float = 0f,
+    /** Reverb kind: 0 Room, 1 Hall, 2 Plate. */
+    val reverb: Int = 0,
+    val orbitSpeed: Float = 1f, val orbitDepth: Float = 0.75f,
+    /** Concert crowd wash 0..1, synthesized on device. */
+    val crowd: Float = 0f,
+    /** Crossfade kind: 0 smooth, 1 beat-match (shorter, tighter). */
+    val crossMode: Int = 0,
     val skipSilence: Boolean = false,
     /** Sends lossless files to the output untouched. */
     val pure: Boolean = false,
@@ -48,7 +57,7 @@ data class SoundSettings(
         if (bass > 0.01f) add(EqBand(BandType.LowShelf, 95f, bass * 10f, 0.8f))
         if (clarity > 0.01f) { add(EqBand(BandType.Peak, 3200f, clarity * 3.5f, 0.9f)); add(EqBand(BandType.HighShelf, 9000f, clarity * 5f, 0.7f)) }
     }
-    val flat: Boolean get() = !on || (bands.isEmpty() && width == 0f && crossfeed == 0f && room == 0f && warmth == 0f && balance == 0f && !mono && !orbit && !sing)
+    val flat: Boolean get() = !on || (bands.isEmpty() && width == 0f && crossfeed == 0f && room == 0f && warmth == 0f && balance == 0f && !mono && !orbit && !sing && comp == 0f && crowd == 0f)
 }
 
 /** A second-order filter, after Robert Bristow-Johnson's cookbook. */
@@ -110,14 +119,16 @@ class Loudness(rate: Int) {
 }
 
 /** A room out of eight echoes and four diffusers for each ear. */
-private class Room(rate: Int) {
+private class Room(rate: Int, kind: Int = 0) {
+    private val feed = when (kind) { 1 -> 0.92; 2 -> 0.80; else -> 0.86 }
+    private val damp = when (kind) { 1 -> 0.80; 2 -> 0.55; else -> 0.72 }
     private class Line(size: Int) { val b = DoubleArray(size.coerceAtLeast(1)); var i = 0; var low = 0.0 }
     private val k = rate / 44_100.0
     private val combs = Array(2) { ch -> intArrayOf(1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617).map { Line(((it + ch * 23) * k).toInt()) } }
     private val alls = Array(2) { ch -> intArrayOf(556, 441, 341, 225).map { Line(((it + ch * 23) * k).toInt()) } }
     fun run(x: Double, ch: Int): Double {
         var y = 0.0
-        for (c in combs[ch]) { val o = c.b[c.i]; c.low = o * 0.72 + c.low * 0.28; c.b[c.i] = x * 0.02 + c.low * 0.86; if (++c.i == c.b.size) c.i = 0; y += o }
+        for (c in combs[ch]) { val o = c.b[c.i]; c.low = o * damp + c.low * (1 - damp); c.b[c.i] = x * 0.02 + c.low * feed; if (++c.i == c.b.size) c.i = 0; y += o }
         for (a in alls[ch]) { val o = a.b[a.i]; a.b[a.i] = y + o * 0.5; y = o - y * 0.5; if (++a.i == a.b.size) a.i = 0 }
         return y
     }
@@ -134,7 +145,8 @@ class Dsp(val rate: Int) {
     private val lowKeep = Biquad().set(EqBand(BandType.LowPass, 160f, 0f, 0.707f), rate)
     private val feedLow = Biquad().set(EqBand(BandType.LowPass, 700f, 0f, 0.6f), rate)
     private val delay = Array(2) { DoubleArray((rate * 0.0003).toInt().coerceAtLeast(1)) }; private var di = 0
-    private var room: Room? = null; private var turn = 0.0
+    private var room: Room? = null; private var roomKind = -1; private var turn = 0.0
+    private var env = 0.0; private var compGain = 1.0; private var crowdLow = 0.0; private var crowdT = 0.0; private val rnd = kotlin.random.Random(7)
     private var limit = 1.0; private var levelNow = 1.0
     @Volatile var level = 1.0
     val loudness = Loudness(rate)
@@ -146,7 +158,7 @@ class Dsp(val rate: Int) {
         filters = Array(bands.size) { i -> (filters.getOrNull(i)?.takeIf { filters.size == bands.size } ?: Biquad()).set(bands[i], rate) }
         val lift = if (next.on && next.headroom) next.response(160, rate).max().coerceAtLeast(0f) else 0f
         pre = if (!next.on) 1.0 else if (next.headroom) 10.0.pow(-lift / 20.0) else 10.0.pow((next.headphones?.preamp ?: 0f) / 20.0)
-        if (next.room > 0f && room == null) room = Room(rate)
+        if (next.room > 0f && (room == null || roomKind != next.reverb)) { room = Room(rate, next.reverb); roomKind = next.reverb }
         hot = if (next.on) next.warmth.toDouble() else 0.0; s = next
     }
     // A valve's bend: a little more on one side of the wave than on the other, which adds mostly the octave above. Quiet sounds keep their level.
@@ -177,7 +189,9 @@ class Dsp(val rate: Int) {
                 if (rm != null) { val w = s.room * 1.4; val m = (l + r) / 2; l = l * (1 - s.room * 0.25) + rm.run(m, 0) * w; r = r * (1 - s.room * 0.25) + rm.run(m, 1) * w }
                 if (s.mono) { val m = (l + r) / 2; l = m; r = m }
                 if (s.balance > 0) l *= 1.0 - s.balance else if (s.balance < 0) r *= 1.0 + s.balance
-                if (s.orbit) { turn += 2 * PI / (rate * 9.0); if (turn > 2 * PI) turn -= 2 * PI; val p = sin(turn) * 0.75; val m = (l + r) / 2; l = (l * 0.4 + m * 0.6) * (1 - p) ; r = (r * 0.4 + m * 0.6) * (1 + p) }
+                if (s.orbit) { turn += 2 * PI * s.orbitSpeed.coerceIn(0.1f, 3f) / (rate * 9.0); if (turn > 2 * PI) turn -= 2 * PI; val p = (sin(turn) + SpatialHead.pan).coerceIn(-1.0, 1.0) * s.orbitDepth.coerceIn(0f, 1f); val m = (l + r) / 2; l = (l * 0.4 + m * 0.6) * (1 - p) ; r = (r * 0.4 + m * 0.6) * (1 + p) }
+                if (s.comp > 0f) { val peak = max(abs(l), abs(r)); env += (peak - env) * if (peak > env) 0.01 else 0.0004; val over = (env - 0.45).coerceAtLeast(0.0); val target = 1.0 / (1.0 + over * s.comp * 3.2); compGain += (target - compGain) * 0.002; val makeup = 1.0 + s.comp * 0.35; l *= compGain * makeup; r *= compGain * makeup }
+                if (s.crowd > 0f) { crowdT += 1.0 / rate; val swell = 0.55 + 0.45 * sin(crowdT * 0.35) * sin(crowdT * 0.11 + 1.7); val n = rnd.nextDouble(-1.0, 1.0); crowdLow += (n - crowdLow) * 0.04; val wash = crowdLow * s.crowd * 0.16 * swell; l += wash; r += wash * 0.92 }
             }
             // Turns down in an instant and comes back slowly: loud settings never crackle.
             limit += (1 - limit) * 0.00008
@@ -187,6 +201,9 @@ class Dsp(val rate: Int) {
         if (abs(lev - levelNow) < 1e-5) levelNow = lev
     }
 }
+
+/** Phone-rotation head tracking: -1..1 pan written by the platform sensor, read by the orbit. */
+object SpatialHead { @Volatile var pan = 0.0; @Volatile var on = false }
 
 /** The last moments of what is heard, for the moving pictures. */
 /** The shape of the songs as they were heard: one height for each of [N] parts. Nothing is guessed: a part nobody has heard yet has none. */

@@ -64,6 +64,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Car" -> "Android Auto and playback"
         "Music" -> "Region, discovery and servers"
         "Room" -> "Listen Together, dost ke saath"
+        "Extras" -> "Pro Studio, 3D, DJ, glass, sleep, wrapped"
         "Network" -> "DNS and hostname privacy"
         "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
@@ -77,6 +78,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Car" -> "autoplay sound connection bluetooth manual mode"
         "Music" -> "country recommendations region charts radio explicit covers playlists import spotify navidrome subsonic"
         "Room" -> "room listen together dost saath party group code join host queue sync"
+        "Extras" -> "extras pro studio parametric eq compressor reverb pitch tempo vocal remover 3d spatial orbit head tracking ai dj energy crossfade beat glass theme tint hue offline playlist concert live crowd headphone tuning sleep sound rain baarish wind ocean fire wrapped film god level sab features"
         "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
         "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"
@@ -85,7 +87,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
     val group get() = when (id) {
         "Look", "Player", "Lyrics" -> "Appearance and player"
         "Car", "Sound" -> "Playback"
-        "Music", "Downloads", "Room" -> "Music and library"
+        "Music", "Downloads", "Room", "Extras" -> "Music and library"
         "Network", "Backup" -> "Network and privacy"
         else -> "App updates"
     }
@@ -127,7 +129,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
     val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country) }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
-        Subject("Room", "Listen Together", Icons.Rounded.Groups), Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
+        Subject("Room", "Listen Together", Icons.Rounded.Groups), Subject("Extras", "R Beat Extras", Icons.Rounded.Bolt), Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
     @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier, radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
@@ -234,6 +236,9 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                             Type.small, Modifier.padding(horizontal = 20.dp, vertical = 14.dp), color = p.soft, lines = 8)
                     }
                 }
+            }
+            if (part == "Extras") {
+                item { Group("R Beat Extras", "Pro Studio, 3D Spatial, AI DJ, Glass Theme, Offline Playlist, Concert Live, Headphone Tuning, Sleep Sounds, Wrapped Film — sab ek jagah") { Go("Open R Beat Extras", "Sab god-level features, har card par honest limit likhi hai", Icons.Rounded.Bolt) { app.nav.go(Page.Extras) } } }
             }
             if (part == "Room") {
                 item { Group("Listen Together", "Room server: NOT CONFIGURED — live sync dusre phone se abhi nahi hoga, code aur queue yahin kaam karte hain") { Go("Open Listen Together room", "Room banao, code share karo, dost ke saath queue dekho", Icons.Rounded.Groups) { app.nav.go(Page.Room) } } }
