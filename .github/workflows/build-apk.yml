@@ -1,4 +1,4 @@
-name: Build 1-wave APK
+name: Build R Beat APK
 on:
   workflow_dispatch:
 permissions:
@@ -62,10 +62,10 @@ jobs:
             unzip -Z1 "$apk" | grep -Fx "lib/$abi/libffmpeg.so"
           done
           mkdir -p out
-          cp "$apk" out/1Wave-arm64.apk
+          cp "$apk" out/RBeat-arm64.apk
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: 1wave-apk
-          path: out/1Wave-arm64.apk
+          name: rbeat-apk
+          path: out/RBeat-arm64.apk
           if-no-files-found: error
