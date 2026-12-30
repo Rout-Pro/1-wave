@@ -169,7 +169,7 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
         p.pure -> 0.20f
         p.dark -> 0.14f
         else -> 0.18f
-    }) * settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.05f, if (strong) 0.55f else 0.30f)
+    }) * settings.glassTint.coerceIn(0.55f, 1.25f)).coerceIn(0.05f, if (strong) 0.55f else 0.26f)
     // Press optics (R2 Music): spring press progress adds blur + lens height and a
     // radial glow at the finger. Observe-only: never consumes, taps keep working.
     // Only floating chrome (lift > 0) pays for the pointer watcher.
