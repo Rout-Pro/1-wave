@@ -38,6 +38,12 @@ interface Platform {
     fun interFont(): Font = font(FontWeight.Normal)
     fun engine(cache: SongCache, key: (Track) -> String): Engine
     fun metered(): Boolean = false
+    /** Validated internet right now. Home follows this: offline shows the device songs, online brings the online Home back. */
+    val online: StateFlow<Boolean> get() = AlwaysOnline
+    /** Whether the device songs may be read without asking again. */
+    val audioAllowed: Boolean get() = true
+    /** Asks for the audio permission; true when it is granted. */
+    suspend fun allowAudio(): Boolean = true
     fun open(url: String)
     fun share(title: String, text: String)
     /** The developer's Instagram QR card, where the platform bundles it. */
@@ -91,6 +97,8 @@ interface Platform {
     val exact: Boolean get() = false
 }
 
+private val AlwaysOnline = MutableStateFlow(true)
+
 /** The app's parts, once per process. */
 class Bbm(val platform: Platform) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> e.printStackTrace() })
@@ -130,7 +138,23 @@ class Bbm(val platform: Platform) {
     /** On a car's screen right now. */
     var car by mutableStateOf(false)
     var own by mutableStateOf<List<Track>?>(null)
-    fun readOwn() { scope.launch { own = runCatching { platform.ownMusic(library.data.value.settings.musicFolders) }.getOrElse { emptyList() }.map(::detailed) } }
+    /** The audio permission is missing, so the device songs cannot be shown yet. */
+    var ownDenied by mutableStateOf(false)
+    var ownBusy by mutableStateOf(false); private set
+    /** The user asked for the online Home even though no validated internet is seen; reset when internet returns. */
+    var showOnlineAnyway by mutableStateOf(false)
+    /** Reads the device songs off the main thread. With [ask] false it never opens the permission dialog by itself. */
+    fun readOwn(ask: Boolean = true) {
+        if (ownBusy) return
+        if (!ask && !platform.audioAllowed) { ownDenied = true; return }
+        ownBusy = true
+        scope.launch {
+            try {
+                own = runCatching { platform.ownMusic(library.data.value.settings.musicFolders) }.getOrElse { emptyList() }.map(::detailed)
+                ownDenied = !platform.audioAllowed
+            } finally { ownBusy = false }
+        }
+    }
     private fun detailed(t: Track) = library.data.value.details[t.id]?.let { d -> t.copy(artists = t.artists.ifEmpty { d.artists }, album = t.album ?: d.album, art = d.art ?: t.art) } ?: t
     val verse = Verse(this)
 
