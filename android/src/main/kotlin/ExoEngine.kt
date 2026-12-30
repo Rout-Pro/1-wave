@@ -98,7 +98,8 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
 
     private val exact = ExactOutput(c); private var stale = false
     /** Past the phone's mixer only one song can play at a time: none fade into each other there. */
-    private val fade get() = if (deck.pure && exact.to != null) 0 else sound.crossfade
+    private val fade get() = if (deck.pure && exact.to != null) 0
+        else if (sound.crossMode == 1 && sound.crossfade > 0) sound.crossfade.coerceIn(2, 5) else sound.crossfade
 
     private inner class Deck(val pure: Boolean) : androidx.media3.common.Player.Listener {
         val studio = StudioProcessor(!tv); private val sonic = SonicAudioProcessor(); private val quiet = SilenceSkippingAudioProcessor(800_000L, 0.2f, 1_200_000L, 5, 250.toShort()); var mine: Playable? = null; var next: Playable? = null; var ended = false
@@ -204,7 +205,8 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     private fun tick() {
         main.removeCallbacks(beat); if (!want) return
         val a = after; val o = other; val left = (now?.track?.expectedEnd(durationMs) ?: durationMs) - positionMs; val f = fade * 1000L
-        if (fadeMs > 0 && o != null) { val x = ((android.os.SystemClock.elapsedRealtime() - fadeFrom).toFloat() / fadeMs).coerceIn(0f, 1f); deck.exo.volume = gain * duck * sin(x * PI.toFloat() / 2); o.exo.volume = gain * duck * cos(x * PI.toFloat() / 2); if (x >= 1f) finishFade() }
+        if (fadeMs > 0 && o != null) { val x = ((android.os.SystemClock.elapsedRealtime() - fadeFrom).toFloat() / fadeMs).coerceIn(0f, 1f); val y = if (sound.crossMode == 1) x * x * (3 - 2 * x) else x
+            deck.exo.volume = gain * duck * sin(y * PI.toFloat() / 2); o.exo.volume = gain * duck * cos(y * PI.toFloat() / 2); if (x >= 1f) finishFade() }
         else if (a != null && o != null && o.mine === a && durationMs > 0) { val span = if (durationMs > f * 3) f else 0L
             if (want && deck.exo.isPlaying && left in 0L..max(span, 60) && o.exo.playbackState == androidx.media3.common.Player.STATE_READY) swap(max(span, 40)) }
         main.postDelayed(beat, if (fadeMs > 0 || left < f + 1500) 25 else 300)
