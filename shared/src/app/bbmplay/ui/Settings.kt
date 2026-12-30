@@ -77,8 +77,8 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Sound" -> "app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
         "Music" -> "country recommendations region charts radio explicit covers playlists import spotify navidrome subsonic"
-        "Room" -> "room listen together dost saath party group code join host queue sync"
-        "Extras" -> "extras pro studio parametric eq compressor reverb pitch tempo vocal remover 3d spatial orbit head tracking ai dj energy crossfade beat glass theme tint hue offline playlist concert live crowd headphone tuning sleep sound rain baarish wind ocean fire wrapped film god level sab features"
+        "Room" -> "room listen together dost saath party group code join host queue sync chat message reaction"
+        "Extras" -> "extras pro studio parametric eq compressor reverb pitch tempo vocal remover 3d spatial orbit head tracking ai dj energy crossfade beat glass theme tint hue offline playlist concert live crowd headphone tuning sleep sound rain baarish wind ocean fire wrapped film god level sab features mood party romantic workout sad focus chat venue stadium club bluetooth dac preset film share"
         "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
         "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"
