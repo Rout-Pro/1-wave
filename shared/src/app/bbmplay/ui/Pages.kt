@@ -91,7 +91,17 @@ fun HomePage() {
     val data by app.library.data.collectAsState()
     val country = data.settings.region ?: app.platform.country
     val language = data.settings.language ?: app.platform.language
-    key(country, language) { HomeFeed("$country:$language") }
+    // Internet off: device songs come to the top of Home by themselves.
+    // Internet back: the online Home returns by itself. Playback is untouched.
+    val online by app.platform.online.collectAsState()
+    LaunchedEffect(online) { if (online) app.showOnlineAnyway = false }
+    AnimatedContent(
+        targetState = online || app.showOnlineAnyway,
+        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) },
+        label = "home-online",
+    ) { showOnline ->
+        if (showOnline) key(country, language) { HomeFeed("$country:$language") } else OfflineHome()
+    }
 }
 
 @Composable
@@ -259,7 +269,7 @@ fun HomeUpdates() {
 }
 
 @Composable
-private fun ContinueCard() {
+fun ContinueCard() {
     val app = LocalApp.current
     val q by app.player.queue.collectAsState()
     val state by app.player.state.collectAsState()
@@ -561,7 +571,7 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
         if (s.isEmpty() && (f != 0 || d.playlists.isEmpty())) item { Sorry(when (f) { 0 -> "Make your first playlist, or bring yours from another service"; 1 -> "Albums you keep appear here"; else -> "Artists you follow appear here" }, icon(when (f) { 0 -> Kind.Playlist; 1 -> Kind.Album; else -> Kind.Artist }), if (f == 0 && form != Form.Tv) "Bring my playlists" else null) { app.nav.go(Page.ImportPage()) } }
     } }
 @Composable
-fun MineList(what: String) { if (what == "queued") { QueuedSongs(); return }; val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; if (what == "own" && app.own == null) LaunchedEffect(Unit) { app.readOwn() }
+fun MineList(what: String) { if (what == "queued") { QueuedSongs(); return }; val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; if (what == "own" && (app.own == null || app.ownDenied)) LaunchedEffect(Unit) { app.readOwn() }
     val (title, l) = when (what) { "liked" -> "Liked songs" to d.liked; "downloads" -> "Downloads" to remember(d.downloads) { d.downloads.values.sortedByDescending { it.at }.map { it.track } }; else -> "On this device" to app.own.orEmpty() }; var sort by rememberSaveable(what) { mutableIntStateOf(0) }; var q by rememberSaveable(what) { mutableStateOf("") }
     var folders by rememberSaveable(what) { mutableStateOf(false) }
     if (what == "own" && folders) { FolderBrowser(l) { folders = false }; return }
