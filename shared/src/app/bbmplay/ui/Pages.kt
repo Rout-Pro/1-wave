@@ -934,6 +934,6 @@ private fun FolderBrowser(library: List<Track>, exit: () -> Unit) {
                 }
             }
         }
-        items(tracks.size) { i -> SongRow(tracks[i]) { app.player.play(tracks, i, title, once = true) } }
+        items(tracks.size, key = { "song-$it-${tracks[it].id}" }, contentType = { "song" }) { i -> SongRow(tracks[i]) { app.player.play(tracks, i, title, once = true) } }
     }
 }

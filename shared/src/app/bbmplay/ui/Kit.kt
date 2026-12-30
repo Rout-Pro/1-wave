@@ -149,7 +149,7 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
     }
 }
 
-fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, header: Boolean = false): Modifier = composed {
+fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, header: Boolean = false, clipContent: Boolean = true): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val backdrop = LocalGlassBackdrop.current
     val app0 = LocalApp.current
     val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
@@ -166,9 +166,9 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
     val a = ((when {
         header -> if (p.dark) 0.14f else 0.22f
         strong -> if (p.dark) 0.34f else 0.40f
-        p.pure -> 0.20f
-        p.dark -> 0.14f
-        else -> 0.18f
+        p.pure -> 0.16f
+        p.dark -> 0.11f
+        else -> 0.15f
     }) * settings.glassTint.coerceIn(0.55f, 1.25f)).coerceIn(0.05f, if (strong) 0.55f else 0.26f)
     // Press optics (R2 Music): spring press progress adds blur + lens height and a
     // radial glow at the finger. Observe-only: never consumes, taps keep working.
@@ -189,7 +189,10 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
             }
         }
     } else Modifier
-    val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).clip(shape)
+    // clipContent=false only for the dock: drawBackdrop already clips its own
+    // backdrop/surface to the shape, and the lens droplet inside must be free
+    // to inflate past the dock edge while it is dragged.
+    val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (clipContent) Modifier.clip(shape) else Modifier)
     val m = when {
         // Premium liquid glass, R2 Music / Kyant recipe: real sibling-layer backdrop
         // capture + vibrancy + blur + lens refraction at the edge + specular
@@ -204,17 +207,17 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
                 colorControls(
                     brightness = if (header && p.dark) 0f else if (header) 0.04f else 0.05f,
                     contrast = 1f,
-                    saturation = if (header) 1.6f else 1.3f,
+                    saturation = if (header) 1.6f else 1.42f,
                 )
-                blur(((if (header) 16.dp else if (strong) 16.dp else 10.dp).toPx()) + 2.dp.toPx() * pr)
+                blur(((if (header) 16.dp else if (strong) 16.dp else 12.dp).toPx()) + 2.dp.toPx() * pr)
                 if (header) lens(
                     16.dp.toPx().coerceAtMost(size.minDimension / 3f),
                     34.dp.toPx().coerceAtMost(size.minDimension / 2f),
                     depthEffect = false,
                     chromaticAberration = false,
                 ) else lens(
-                    (size.minDimension / 5f).coerceAtMost(22.dp.toPx()) + 3.dp.toPx() * pr,
-                    (size.minDimension / 1.6f).coerceAtMost(56.dp.toPx()),
+                    (size.minDimension / 4f).coerceAtMost(26.dp.toPx()) + 5.dp.toPx() * pr,
+                    (size.minDimension / 1.35f).coerceAtMost(68.dp.toPx()) + 10.dp.toPx() * pr,
                     depthEffect = false,
                     chromaticAberration = pr > 0.02f,
                 )
@@ -247,7 +250,9 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
     }
 }
 
-/** The selected dock pill as a real lens droplet (R2 Music LiquidBottomTabs):
+/** v2.8.0: lens aur strong -- drag par pill phulta hai, background bend/magnify
+ *  saaf dikhta hai, kinare chromatic + specular chamak, andar dhundhla, opaque nahi.
+ *  The selected dock pill as a real lens droplet (R2 Music LiquidBottomTabs):
  *  it samples the same sibling page backdrop as the dock, stays nearly clear so
  *  the songs behind refract and magnify inside it, and on press/drag it inflates
  *  (layerBlock scale), the lens band deepens, chromatic dispersion switches on
@@ -258,33 +263,49 @@ fun Modifier.dropletGlass(lift: () -> Float): Modifier = composed {
     val app0 = LocalApp.current
     val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
     val on = !app0.light && app0.platform.blurs && LocalForm.current != Form.Tv && settings.glass
-    if (!on || backdrop == null) Modifier else clip(CircleShape).drawBackdrop(
+    // No clip() here: drawBackdrop clips backdrop+surface to the capsule shape
+    // itself, and the layerBlock inflate must spill past the dock edge.
+    if (!on || backdrop == null) Modifier else drawBackdrop(
         backdrop = backdrop,
         shape = { CircleShape },
-        highlight = { Highlight.Default.copy(alpha = 0.38f + 0.62f * lift().coerceIn(0f, 1f)) },
+        highlight = { Highlight.Default.copy(alpha = 0.45f + 0.55f * lift().coerceIn(0f, 1f)) },
         shadow = { Shadow(alpha = lift().coerceIn(0f, 1f)) },
-        innerShadow = { InnerShadow(radius = 8.dp * lift().coerceIn(0f, 1f), alpha = lift().coerceIn(0f, 1f)) },
+        innerShadow = { InnerShadow(radius = 12.dp * lift().coerceIn(0f, 1f), alpha = lift().coerceIn(0f, 1f)) },
         effects = {
             val pr = lift().coerceIn(0f, 1f)
-            colorControls(brightness = 0.03f, contrast = 1f, saturation = 1.35f)
-            blur((3f - 2f * pr).dp.toPx())
+            colorControls(brightness = 0.04f, contrast = 1f, saturation = 1.5f)
+            // Rest par andar ka background saaf dhundhla, drag par thoda clear
+            // taaki bend/magnify dikhe -- opaque kabhi nahi.
+            blur((5f - 2.5f * pr).dp.toPx())
             lens(
-                (6f + 14f * pr).dp.toPx().coerceAtMost(size.minDimension / 2.5f),
-                (10f + 26f * pr).dp.toPx(),
+                (10f + 24f * pr).dp.toPx().coerceAtMost(size.minDimension / 1.9f),
+                (18f + 46f * pr).dp.toPx(),
                 depthEffect = false,
                 chromaticAberration = pr > 0.02f,
             )
         },
         layerBlock = {
             val pr = lift().coerceIn(0f, 1f)
-            scaleX = 1f + 0.10f * pr
-            scaleY = 1f + 0.16f * pr
+            scaleX = 1f + 0.16f * pr
+            scaleY = 1f + 0.24f * pr
         },
         onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
         onDrawSurface = {
             val pr = lift().coerceIn(0f, 1f)
-            drawRect((if (p.dark) Color.White else Color.Black).copy(alpha = (if (p.dark) 0.10f else 0.06f) * (1f - pr)))
-            drawRect(Brush.verticalGradient(0f to Color.White.copy(0.16f + 0.14f * pr), 0.55f to Color.Transparent))
+            drawRect((if (p.dark) Color.White else Color.Black).copy(alpha = (if (p.dark) 0.07f else 0.04f) * (1f - pr)))
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(0.22f + 0.18f * pr), 0.55f to Color.Transparent))
+            // Specular rim: upar-left chamak, neeche bounce light -- kinara
+            // premium lens jaisa, drag par aur tez.
+            val r = size.minDimension / 2f
+            val inset = 0.9.dp.toPx()
+            drawRoundRect(
+                Brush.linearGradient(
+                    listOf(Color.White.copy((0.55f + 0.45f * pr).coerceAtMost(1f)), Color.White.copy(0.10f), Color.White.copy(0.38f + 0.30f * pr)),
+                    Offset.Zero, Offset(size.width, size.height),
+                ),
+                Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2),
+                CornerRadius((r - inset).coerceAtLeast(0f)), style = Stroke(1.6.dp.toPx()),
+            )
         },
     )
 }
@@ -391,7 +412,7 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
         if (songs.size > s.entries.size / 2 && songs.size > 5 && (songs.size >= 24 || songs.none { it.video && it.art.orEmpty().contains("ytimg") })) {
             val st = rememberLazyListState(); val rows = 4
             Room { room -> val cw = if (room > 700.dp) 380.dp else room * 0.88f
-                val snap = rememberSnapFlingBehavior(st); LazyRow(Modifier.focusGroup().grab(st, true, fling = snap), st, PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = snap) { items((songs.size + rows - 1) / rows) { c -> Grouped(Modifier.width(cw), inset = 14.dp, radius = 24.dp) { for (i in c * rows until minOf((c + 1) * rows, songs.size)) { val t = songs[i]; SongRow(t, pad = 8.dp, number = (s.entries.getOrNull(i) as? Song)?.rank) { app.player.play(songs, i, s.title) } } } } } }
+                val snap = rememberSnapFlingBehavior(st); LazyRow(Modifier.focusGroup().grab(st, true, fling = snap), st, PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = snap) { items((songs.size + rows - 1) / rows, key = { "stack-$it-${songs[it * rows].id}" }, contentType = { "stack" }) { c -> Grouped(Modifier.width(cw), inset = 14.dp, radius = 24.dp) { for (i in c * rows until minOf((c + 1) * rows, songs.size)) { val t = songs[i]; SongRow(t, pad = 8.dp, number = (s.entries.getOrNull(i) as? Song)?.rank) { app.player.play(songs, i, s.title) } } } } } }
         } else { val st = rememberLazyListState(); LazyRow((if (form == Form.Tv) Modifier.focusRestorer() else Modifier.focusGroup()).grab(st, true), st, contentPadding = PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(if (form == Form.Tv) 20.dp else 15.dp)) {
             items(s.entries.size, key = { "$it-${s.entries[it].key}" }, contentType = { if (s.entries[it] is Tile) "tile" else "video" }) { i -> when (val e = s.entries[i]) { is Tile -> TileView(e.card, tile); is Song -> VideoTile(e.track, tile * 1.35f) { app.player.playRadio(e.track, s.title) } } } } }
     }

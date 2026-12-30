@@ -69,14 +69,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp out/RBeat-arm64.apk out/RBeat-v2.7.0-arm64.apk
-          gh release view v2.7.0 >/dev/null 2>&1 || gh release create v2.7.0 --title "R Beat v2.7.0" --notes "- R Beat v2.7.0 (versionCode 223), package app.bbmplay.player
+          cp out/RBeat-arm64.apk out/RBeat-v2.8.0-arm64.apk
+          gh release view v2.8.0 >/dev/null 2>&1 || gh release create v2.8.0 --title "R Beat v2.8.0" --notes "- R Beat v2.8.0 (versionCode 224), package app.bbmplay.player
           - Developed by Gyan. GPL-3.0 licence and credit notices kept in Open-source licences.
-          - Ultra premium Extras heavy/proper (Settings > R Beat Extras > Open R Beat Extras): AI DJ Pro mood (Party/Romantic/Chill/Workout/Sad/Focus) + energy arc, 3D Spatial Pro presets (Orbit 8D/Stage/Cinema) + width/crossfeed + head-tracking phone rotation se (earbud tracking nahi), Pro Studio presets + 5-band parametric EQ + bass/clarity/warmth + compressor/limiter + reverb + pitch/tempo + vocal remover approximate, Smart Crossfade Pro beat-match engine me tight fade, Offline AI Playlist mood + shuffle bina internet, Concert Live venue presets (Club/Stadium/Open air) + crowd (concert finder NOT CONFIGURED), Headphone Tuning Earbuds/Headphones/Bluetooth/Speaker/Car/USB DAC output-type profiles, Sleep Sound Studio presets + mix + timer, Wrapped Film auto-play film + top 3 + share, Glass Theme Studio 9 rang + tint cap (dock pill opaque nahi hoga).
-          - Room (Home Groups icon / Settings > Listen Together): room code + chat UI + reactions; live sync server NOT CONFIGURED, chat abhi is phone par, fake sync nahi.
-          - Live Lyrics Island bilkul nahi add kiya (owner excluded).
-          - Offline Home automatic (internet off = device songs Home par), dock pill liquid glass/lens, clean Home, About Instagram @r2xgyan QR, update popup Update Now/Later - sab rakha hai."
-          gh release upload v2.7.0 out/RBeat-v2.7.0-arm64.apk --clobber
+          - Dock pill lens aur strong: drag/slide par pill phulta hai (inflate), background lens jaisa bend/magnify saaf dikhta hai, kinare chromatic + specular premium chamak, pill ke andar background dhundhla dikhta hai, opaque bilkul nahi. Spring settle ke saath.
+          - Performance: animation state draw/layer phase me, ek hi page backdrop renderer, list keys/contentType recycling, chromatic sirf drag ke time.
+          - Baaki sab rakha: offline device songs auto Home, Extras sirf Settings > R Beat Extras, Room header Groups icon se (live sync server NOT CONFIGURED, chat local), About Instagram @r2xgyan QR, update popup Update Now/Later.
+          - Live Lyrics Island bilkul nahi add kiya (owner excluded)."
+          gh release upload v2.8.0 out/RBeat-v2.8.0-arm64.apk --clobber
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

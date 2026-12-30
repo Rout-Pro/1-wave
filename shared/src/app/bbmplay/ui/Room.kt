@@ -149,7 +149,7 @@ fun RoomView() {
             }
         } else {
             item { SongRow(now, sub = "Now playing • ${now.artist}") { app.nav.show() } }
-            items(q.upNext.take(30)) { t -> SongRow(t) { val i = q.tracks.indexOf(t); if (i >= 0) app.player.play(q.tracks, i, "Listen Together") } }
+            items(q.upNext.take(30), key = { it.id }, contentType = { "song" }) { t -> SongRow(t) { val i = q.tracks.indexOf(t); if (i >= 0) app.player.play(q.tracks, i, "Listen Together") } }
         }
     }
 }
