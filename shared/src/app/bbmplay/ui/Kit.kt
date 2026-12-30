@@ -40,6 +40,14 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.chrisbanes.haze.*
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
 import kotlin.math.*
 
 /** 3D touch: the surface tilts away under the finger or the mouse like a pane of glass, and the light runs after it. It lies flat again as soon as the list moves. */
@@ -89,6 +97,27 @@ val LocalKept = staticCompositionLocalOf<MutableIntState?> { null }
 /** Whether the window can be seen at all. */
 val LocalAwake = compositionLocalOf { true }
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
+/** Kyant sibling-layer backdrop the floating glass refracts (R2 Music technique).
+ *  Glass using it must be a SIBLING of the layerBackdrop source, never inside it. */
+val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+/** A backdrop source that paints an opaque ground first, so transparent regions never refract black. */
+@Composable fun rememberGlassBackdrop(ground: Color): LayerBackdrop {
+    val g by rememberUpdatedState(ground)
+    return rememberLayerBackdrop { drawRect(g); drawContent() }
+}
+/** Same, for an explicit backdrop (the sheet layer over the player). */
+@Composable fun Modifier.glassSourceOf(b: LayerBackdrop): Modifier {
+    val on = LocalApp.current.platform.blurs && LocalForm.current != Form.Tv &&
+        LocalApp.current.library.data.collectAsState().value.settings.glass
+    return if (on) this.layerBackdrop(b) else this
+}
+/** Marks the page layer glass siblings sample. Only while glass is on, so a still page costs nothing. */
+@Composable fun Modifier.glassSource(): Modifier {
+    val b = LocalGlassBackdrop.current
+    val on = b != null && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv &&
+        LocalApp.current.library.data.collectAsState().value.settings.glass
+    return if (on) this.layerBackdrop(b!!) else this
+}
 /** Haze on skiko does not shrink the blur along with the picture: what is asked for there comes out wider by one over the scale. */
 private val skiko = System.getProperty("java.vm.name") != "Dalvik"
 /** Frosted glass in two weights: bars, and [strong] for sheets. What lies behind melts, its colours grow a little richer, and its brightness is held where words stay readable. [lift] is the height it floats at. On a TV, and when glass is off, it is a plain pane. */
@@ -117,17 +146,42 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
 }
 
 fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
-    val p = paint; val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
+    val p = paint; val h = LocalHaze.current; val backdrop = LocalGlassBackdrop.current
+    val settings = LocalApp.current.library.data.collectAsState().value.settings
+    val on = !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && settings.glass
     val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
-    // One scrim only, like the R2 Music recipe: the old dodge/darken tint stack crushed the
-    // sampled backdrop to a flat slab, so the blur inside the dock pill was invisible.
-    // Scrim ~0.30 keeps words readable while shapes behind stay clearly dhundhle (blurred),
-    // never so transparent that the pill reads as a hole.
-    val a = ((if (p.pure) (if (strong) 0.46f else 0.34f) else if (p.dark) (if (strong) 0.44f else 0.30f) else if (strong) 0.50f else 0.36f) * LocalApp.current.library.data.collectAsState().value.settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.12f, 0.72f)
-    val tints = remember(tint, a) { listOf(HazeTint(tint.copy(alpha = a))) }
-    // The shadow lies below the pane and the pane is opaque to it. On true black nobody would see one. A light pane gets a hair of shade outside its rim.
+    // One legibility scrim only (R2 Music recipe): words stay readable, shapes behind
+    // stay clearly blurred, never so transparent the pill reads as a hole.
+    val a = ((if (p.pure) (if (strong) 0.46f else 0.34f) else if (p.dark) (if (strong) 0.44f else 0.30f) else if (strong) 0.50f else 0.36f) * settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.12f, 0.72f)
     val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)
-    val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 26.dp else 18.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.008f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
+    val m = when {
+        // Premium liquid glass, R2 Music / Kyant recipe: real sibling-layer backdrop
+        // capture + vibrancy (saturation) + deep blur + lens refraction at the edge +
+        // specular highlight + one scrim + top sheen. This element is always a sibling
+        // of the captured layer, never inside it (self-sampling crashes).
+        on && backdrop != null -> base.drawBackdrop(
+            backdrop = backdrop,
+            shape = { shape },
+            highlight = { Highlight.Default },
+            effects = {
+                colorControls(brightness = 0.05f, contrast = 1f, saturation = if (strong) 1.35f else 1.45f)
+                blur((if (strong) 24.dp else 16.dp).toPx())
+                lens(
+                    (size.minDimension / 6f).coerceAtMost(18.dp.toPx()),
+                    (size.minDimension / 2f).coerceAtMost(36.dp.toPx()),
+                    depthEffect = false,
+                    chromaticAberration = false,
+                )
+            },
+            onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
+            onDrawSurface = {
+                drawRect(tint.copy(alpha = a))
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.07f else 0.16f), 0.55f to Color.Transparent))
+            },
+        )
+        on && h != null -> base.hazeEffect(h) { blurRadius = (if (strong) 26.dp else 18.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.008f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(tint.copy(alpha = a))) }
+        else -> base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
+    }
     m.reflectiveRim(shape, p.dark)
 }
 

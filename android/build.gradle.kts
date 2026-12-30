@@ -90,6 +90,8 @@ dependencies {
     implementation(libs.newpipe.extractor)
     implementation(libs.ytdlp.library)
     implementation(libs.haze)
+    implementation(libs.kyant.backdrop)
+    implementation(libs.kyant.shapes)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation("androidx.test:core:1.7.0")

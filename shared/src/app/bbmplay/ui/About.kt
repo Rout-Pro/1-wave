@@ -40,14 +40,14 @@ const val MAKER = "Gyan"
         light(Color(0xFFB03AFB), 0.26f + 0.12f * cos(v), 0.20f + 0.05f * sin(v), a, 1f); light(Color(0xFF5B4BFF), 0.80f + 0.10f * sin(v), 0.34f + 0.08f * cos(v), a * 0.85f, 0.92f); light(Color(0xFFFF6BC1), 0.42f + 0.16f * sin(v + 1.4f), 0.62f + 0.06f * cos(v + 0.6f), a * 0.55f, 0.85f) } }
 
 @Composable
-fun AboutView() { val app = LocalApp.current; val p = paint; val haze = rememberHazeState(); val still = LocalStill.current; val u = app.updates; val sc = rememberCoroutineScope(); val low = LocalLow.current; val first = remember { androidx.compose.ui.focus.FocusRequester() }; var been by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+fun AboutView() { val app = LocalApp.current; val p = paint; val haze = rememberHazeState(); val aboutGlass = rememberGlassBackdrop(p.ground); val still = LocalStill.current; val u = app.updates; val sc = rememberCoroutineScope(); val low = LocalLow.current; val first = remember { androidx.compose.ui.focus.FocusRequester() }; var been by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The remote begins on the button that matters here.
     if (LocalForm.current == Form.Tv) LaunchedEffect(Unit) { if (!been) repeat(40) { delay(60); if (!app.nav.waits && runCatching { first.requestFocus() }.getOrDefault(false)) { been = true; return@LaunchedEffect } } }
     // Each part rises into place, one after the other.
     val rise = remember { List(4) { Animatable(if (still) 1f else 0f) } }; LaunchedEffect(Unit) { rise.forEachIndexed { i, a -> launch { delay(70L * i); a.animateTo(1f, spring(0.82f, 190f)) } } }
     fun Modifier.rises(i: Int) = graphicsLayer { val v = rise[i].value; alpha = v.coerceIn(0f, 1f); translationY = (1 - v) * 46.dp.toPx(); val s = 0.965f + 0.035f * v; scaleX = s; scaleY = s }
-    Box(Modifier.fillMaxSize()) { Lights(Modifier.fillMaxSize().hazeSource(haze))
-        CompositionLocalProvider(LocalHaze provides haze) {
+    Box(Modifier.fillMaxSize()) { Lights(Modifier.fillMaxSize().hazeSource(haze).glassSourceOf(aboutGlass))
+        CompositionLocalProvider(LocalHaze provides haze, LocalGlassBackdrop provides aboutGlass) {
             val tv = LocalForm.current == Form.Tv; val wide = Modifier.padding(horizontal = side()).widthIn(max = 560.dp).fillMaxWidth()
             @Composable fun sign(outer: Modifier) { val sh = RoundedCornerShape(34.dp); val m = outer.rises(0).glass(sh)
                     @Composable fun mark(s: Dp) = Box(contentAlignment = Alignment.Center) { Canvas(Modifier.size(s)) { val r = size.width * 0.86f; drawCircle(Brush.radialGradient(0.35f to Color(0xFFB03AFB).copy(0.42f), 1f to Color.Transparent, radius = r), r) }; Logo(s) }

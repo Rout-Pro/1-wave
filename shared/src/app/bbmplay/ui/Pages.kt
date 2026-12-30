@@ -85,21 +85,6 @@ fun NearEnd(st: LazyListState, key: Any?, more: () -> Unit) {
 }
 
 // ---- home
-/** Listen Together, impossible to miss on Home: one clear card, create or join. */
-@Composable
-private fun RoomCard() {
-    val app = LocalApp.current; val p = paint; val sh = RoundedCornerShape(26.dp)
-    Row(Modifier.padding(horizontal = side()).fillMaxWidth().pane(sh).tap(sh, sink = 0.985f, label = "Listen Together room") { app.nav.go(Page.Room) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF7C3AED), Color(0xFFDB2777)))), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Groups, 28.dp, Color.White) }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            T("Room — Listen Together", Type.head)
-            T("Doston ke saath ek hi gaana, ek saath. Room banao ya code se join karo.", Type.small, color = p.soft, lines = 3)
-        }
-        Spacer(Modifier.width(10.dp))
-        Pill("Open", filled = true) { app.nav.go(Page.Room) }
-    }
-}
 @Composable
 fun HomePage() {
     val app = LocalApp.current
@@ -138,14 +123,6 @@ private fun HomeFeed(regionKey: String) {
     Rows(Modifier.fillMaxSize(), st, pads(), verticalArrangement = Arrangement.spacedBy(if (LocalLow.current) 14.dp else 20.dp)) {
         if (form != Form.Phone) item {
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)); HomeUpdates() } } }
-        item { RoomCard() }
-        item { val p = paint; val sh = RoundedCornerShape(26.dp)
-            Row(Modifier.padding(horizontal = side()).fillMaxWidth().pane(sh).tap(sh, sink = 0.985f, label = "R Beat Extras") { app.nav.go(Page.Extras) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF59E0B)))), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Bolt, 28.dp, Color.White) }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) { T("R Beat Extras", Type.head); T("Pro Studio, 3D Spatial, AI DJ, Concert Live, Sleep Sounds, Wrapped Film", Type.small, color = p.soft, lines = 2) }
-                Spacer(Modifier.width(10.dp)); Pill("Open", filled = true) { app.nav.go(Page.Extras) }
-            } }
         item { ContinueCard() }
         if (mood == null) {
             val artists = lately.artists.take(12)
@@ -153,6 +130,7 @@ private fun HomeFeed(regionKey: String) {
                 ShelfView(Shelf("Top artists", artists.map { Tile(Card(Kind.Artist, it.id.orEmpty(), it.name, art = it.art)) }),
                     tile = if (form == Form.Phone) 92.dp else 120.dp)
             }
+            if (d.recent.isNotEmpty()) item("recent-artwork") { RecentCovers(d.recent) }
             val album = (home.state.value as? Load.Done)?.v?.shelves?.asSequence()
                 ?.flatMap { it.entries.asSequence() }?.filterIsInstance<Tile>()?.map { it.card }
                 ?.firstOrNull { it.kind == Kind.Album && it.art != null }
@@ -174,7 +152,6 @@ private fun HomeFeed(regionKey: String) {
                     }
                 }
             }
-            if (d.recent.isNotEmpty()) item("recent-artwork") { RecentCovers(d.recent) }
         }
         item { QuickGrid(d) }
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }

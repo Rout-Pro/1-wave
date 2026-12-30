@@ -56,13 +56,13 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
         BbmTheme(app, form, wide, here ?: playing, still, low, if (form == Form.Desk) magnify(maxWidth.value, maxHeight.value) else if (form == Form.Phone) fit(minOf(maxWidth, maxHeight).value) else 1f) {
             // The app comes in softly when it opens, and leaves the same way.
             val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.9f, 300f, 0.001f)) }
-            val sheets = remember { mutableStateListOf<Menu>().apply { start?.let(::add) } }; val menu = sheets.lastOrNull(); val haze = remember { HazeState() }; val tv = form == Form.Tv; val root = remember { FocusRequester() }
+            val sheets = remember { mutableStateListOf<Menu>().apply { start?.let(::add) } }; val menu = sheets.lastOrNull(); val haze = remember { HazeState() }; val pageGlass = rememberGlassBackdrop(paint.ground); val topGlass = rememberGlassBackdrop(paint.ground); val tv = form == Form.Tv; val root = remember { FocusRequester() }
             LaunchedEffect(app.updates.shown) { if (app.updates.shown) { if (Menu.Update !in sheets) sheets += Menu.Update; app.updates.shown = false; app.updates.card = false } }
             LaunchedEffect(app.askLock) { if (app.askLock) { app.askLock = false; app.library.settings { it.copy(lockAsked = true) }; sheets += Menu.Ask("A full-screen player on the lock screen?", "The cover can fill your locked screen while music plays. Android asks for one permission: turn on Display over other apps for R Beat. On OPPO, OnePlus and vivo, also allow Show on lock screen if you find it there.", "Allow") { app.platform.allowLock() } } }
             // When a pane closes, the remote is back where it was before.
             SideEffect { if (app.nav.menu != (menu != null)) { app.nav.menu = menu != null; if (app.nav.menu && !app.nav.open) app.nav.barred = app.nav.inBar }; app.nav.shut = { sheets.removeLastOrNull() } }
             val covered = menu != null || app.nav.open && q.current != null || app.nav.spot; var was by remember { mutableStateOf(false) }; if (tv) LaunchedEffect(covered, app.updates.card) { if (app.updates.card && !covered) { delay(700); app.updates.card = false; sheets += Menu.Update } }; if (tv) LaunchedEffect(covered) { if (!covered && was) repeat(30) { delay(60); if (app.nav.barred && app.nav.controls != null && it < 15) { if (app.nav.controls?.invoke() == true) { app.nav.barred = false; was = false; return@LaunchedEffect } } else if (app.nav.page?.invoke() == true || app.nav.page == null && runCatching { root.requestFocus() }.getOrDefault(false)) { was = false; return@LaunchedEffect } }; was = covered }
-            CompositionLocalProvider(LocalMenu provides { x -> if (x == null) sheets.clear() else if (sheets.lastOrNull() != x) sheets += x }, LocalHaze provides haze) { val top = remember { HazeState() }; var veil by remember { mutableStateOf(false) }; LaunchedEffect(menu != null) { if (menu != null) veil = true else { delay(320); veil = false } }; SideEffect { app.nav.roomy = wide }
+            CompositionLocalProvider(LocalMenu provides { x -> if (x == null) sheets.clear() else if (sheets.lastOrNull() != x) sheets += x }, LocalHaze provides haze, LocalGlassBackdrop provides pageGlass) { val top = remember { HazeState() }; var veil by remember { mutableStateOf(false) }; LaunchedEffect(menu != null) { if (menu != null) veil = true else { delay(320); veil = false } }; SideEffect { app.nav.roomy = wide }
                 val lead = LocalKeys.current; val held = remember { Held() }
                 val hit = { e: KeyEvent -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Tab || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) lead.value = true; if (tv && held.again(e) && (e.key in Once || e.key in Winding && held.fast() || e.key in Channels && (menu == null && (app.nav.open || app.nav.current.page != Page.Studio)))) true else if (menu != null && e.key !in Songs) false else shortcut(app, form, e) }
                 // As long as nothing on the page has been reached yet, a window brings its keys here itself.
@@ -70,7 +70,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
                 Box(Modifier.fillMaxSize().background(paint.ground).graphicsLayer { val k = door.value; if (k < 0.999f || k > 1.001f) { alpha = k.coerceIn(0f, 1f); val z = 0.94f + 0.06f * k; scaleX = z; scaleY = z } }.onPreviewKeyEvent(hit).pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
                     // The page steps back a little while the player lies over it.
                     // Sheets are glass over all that lies below them, the player included.
-                    Box(Modifier.fillMaxSize().then(if (veil && !tv && app.platform.blurs) Modifier.hazeSource(top) else Modifier)) {
+                    Box(Modifier.fillMaxSize().then(if (veil && !tv && app.platform.blurs) Modifier.hazeSource(top) else Modifier).then(if (veil && !tv) Modifier.glassSourceOf(topGlass) else Modifier)) {
                     val away by animateFloatAsState(if (app.nav.open && q.current != null) 1f else 0f, if (still) snap() else Springs.soft, label = "away")
                     // Once the player covers it whole, the page below is not painted: nobody sees it, and the player has the graphics chip to itself.
                     val over = remember { androidx.compose.animation.core.MutableTransitionState(false) }; over.targetState = app.nav.open && q.current != null
@@ -83,7 +83,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
                     LoadBubble(app, if (tv) 96.dp else if (wide) if (this@BoxWithConstraints.maxWidth >= 1180.dp || low) 100.dp else 180.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (q.current != null) 150.dp else 82.dp)
                     if (!tv) UpdateCard(app, if (wide) if (this@BoxWithConstraints.maxWidth >= 1180.dp || low) 100.dp else 180.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (q.current != null && !low) 150.dp else 82.dp, !covered)
                     Spotlight(app)
-                    CompositionLocalProvider(LocalHaze provides top, LocalPaint provides if (app.nav.open && q.current != null) staged(paint) else paint) { ProvideTextStyle(LocalTextStyle.current.copy(color = paint.text)) { MenuHost(menu, { sheets.removeLastOrNull() }) { sheets.clear() } } }
+                    CompositionLocalProvider(LocalHaze provides top, LocalGlassBackdrop provides topGlass, LocalPaint provides if (app.nav.open && q.current != null) staged(paint) else paint) { ProvideTextStyle(LocalTextStyle.current.copy(color = paint.text)) { MenuHost(menu, { sheets.removeLastOrNull() }) { sheets.clear() } } }
                     if (app.kissHeld) Kiss(app, true) else ReactionOverlay(app)
                     Island(app)
                 }
@@ -172,13 +172,16 @@ private fun PhoneShell(app: Bbm) {
     val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp; val song = q.current != null; val fold = rememberFold(app)
     val compactSettings = low || app.nav.current.page == Page.SettingsPage
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head + 62.dp, LocalFoot provides foot + 74.dp + if (song && !compactSettings) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
+        val home = app.nav.current.page == Page.Home
+        Box(Modifier.fillMaxSize().hazeSource(haze).glassSource()) { Aurora(); CompositionLocalProvider(LocalHead provides head + if (home) 62.dp else 4.dp, LocalFoot provides foot + 74.dp + if (song && !compactSettings) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
             // Whatever runs under the clock melts away before it gets there.
             val bare by animateFloatAsState(if (app.nav.bare || !app.nav.under) 0f else 1f, tween(180), label = "bare"); Box(Modifier.fillMaxWidth().height(head + 16.dp).graphicsLayer { alpha = bare }.background(Brush.verticalGradient(0f to p.ground.copy(0.97f), 0.62f to p.ground.copy(0.90f), 1f to p.ground.copy(0f)))) }
-        // Fixed header: the R Beat layout and its icons never move on scroll. It is a
-        // sibling of the haze source (never inside it), so page content passes behind
-        // it and shows blurred inside the glass pill, like R2 Music's floating header.
-        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 14.dp).padding(top = head + 6.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        // Fixed header, Home only: the R Beat layout and its icons never move on scroll.
+        // Every other page carries its own single header (back + title) — the fixed bar
+        // over those was the double layout on top of every screen. The header is a
+        // sibling of the backdrop source (never inside it), so page content passes
+        // behind it and shows blurred inside the glass, like R2 Music's floating header.
+        if (home) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 14.dp).padding(top = head + 6.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.height(56.dp).glass(CircleShape, lift = 12.dp).padding(start = 7.dp, end = 16.dp), contentAlignment = Alignment.Center) { Crest(tall = 44.dp) }
             Spacer(Modifier.weight(1f)); HomeUpdates()
             RoundB(Icons.Rounded.Mic, "Voice search", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp)) { if (app.platform.hasVoice) app.platform.listen { w -> app.nav.ask = w; app.nav.spot = true } else app.nav.spot = true }
@@ -267,7 +270,7 @@ private fun WideShell(app: Bbm) {
     val dir = LocalLayoutDirection.current; val cut = WindowInsets.displayCutout.union(WindowInsets.navigationBars).asPaddingValues(); val l = cut.calculateLeftPadding(dir); val r = cut.calculateRightPadding(dir)
     BoxWithConstraints(Modifier.fillMaxSize()) { val side = app.nav.side.takeIf { it != "cover" }; val room = maxWidth >= 1180.dp && side != null && q.current != null; val flat = low || maxWidth >= 1180.dp; val m = if (low) 8.dp else 14.dp; val tall = if (low) 58.dp else 78.dp
         val list = if (low) tabs else tabs + listOf(Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio), Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings)); val lift = foot + m + if (flat || q.current == null) tall else tall * 2 + 9.dp
-        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora()
+        Box(Modifier.fillMaxSize().hazeSource(haze).glassSource()) { Aurora()
             Row(Modifier.fillMaxSize().padding(start = l, end = r)) {
                 CompositionLocalProvider(LocalHead provides head + if (low) 0.dp else 8.dp, LocalFoot provides lift) { Pages(app, Modifier.weight(1f).fillMaxHeight().nestedScroll(fold)) }
                 AnimatedVisibility(room, enter = expandHorizontally(spring(0.9f, 320f)) + fadeIn(), exit = shrinkHorizontally(spring(1f, 420f)) + fadeOut()) { val t = q.current; Box(Modifier.width(380.dp).fillMaxHeight().padding(top = head + m, bottom = lift + m, end = m).clip(RoundedCornerShape(28.dp)).then(if (side == "lyrics") Modifier else Modifier.background(p.panel.part(0.7f)).border(1.dp, p.line, RoundedCornerShape(28.dp)))) { if (t != null) { if (side == "queue") QueueView(Modifier.padding(top = 10.dp)) else { Fluid(rememberTones(t.art)); OnStage {

@@ -28,6 +28,8 @@ dependencies {
     implementation(libs.coroutines.swing)
     implementation(libs.newpipe.extractor)
     implementation(libs.haze)
+    implementation(libs.kyant.backdrop)
+    implementation(libs.kyant.shapes)
     implementation(libs.jna.platform)
     implementation(libs.dbus)
     implementation(libs.dbus.unix)

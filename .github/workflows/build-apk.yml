@@ -69,18 +69,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp out/RBeat-arm64.apk out/RBeat-v2.2.0-arm64.apk
-          gh release view v2.2.0 >/dev/null 2>&1 || gh release create v2.2.0 --title "R Beat v2.2.0" --notes "- R Beat v2.2.0 (versionCode 217), package app.bbmplay.player
+          cp out/RBeat-arm64.apk out/RBeat-v2.3.0-arm64.apk
+          gh release view v2.3.0 >/dev/null 2>&1 || gh release create v2.3.0 --title "R Beat v2.3.0" --notes "- R Beat v2.3.0 (versionCode 218), package app.bbmplay.player
           - Developed by Gyan. Based on 1-wave by Aakash Sharma, GPL-3.0 - licence and credit notices kept.
-          - Dock pill aur fixed header me background blur saaf dikhta hai (tint-crush bug fix), lens pill drag par.
-          - Header fixed: R Beat layout + icons scroll par nahi khisakte, peeche content blur hota hai.
-          - Home par Listen Together Room card (create/join RB-XXXXXX). Room server NOT CONFIGURED: live sync abhi nahi.
-          - Touch sound + vibration har tap par (system setting par depend nahi), Settings toggle.
-          - Good morning/night greeting hata diya.
-          - R Beat Extras: Pro Studio, 3D Spatial Pro, AI DJ Pro, Smart Crossfade, Glass Theme Studio, Offline AI Playlist, Concert Live, Headphone Tuning, Sleep Sound Studio, Wrapped Film.
-          - Preview-premium design, update popup Update Now/Later (dismissed version dobara nahi).
+          - Home saaf: Room card aur R Beat Extras card Home se hataye. Paused card, Top artists, Recently played seedha pehle jaisa layout.
+          - Double layout hataya: fixed header sirf Home par, baaki har page par uska ek hi header (back + title).
+          - Premium liquid glass R2 Music technique se: Kyant sibling-layer backdrop, vibrancy, deep blur, lens refraction, specular rim - dock, fixed header, mini-player, sheets. Background blur dikhta hai, zyada transparent nahi.
+          - Room header icon se khulta hai, card nahi. Room server NOT CONFIGURED: live sync abhi nahi.
+          - R Beat Extras Settings ke andar hai, Home par nahi.
+          - Header fixed (Home), peeche text blur. Greeting/emoji nahi. Touch sound + haptic.
+          - Update popup Update Now/Later.
           - R Beat branding, Developed by Gyan."
-          gh release upload v2.2.0 out/RBeat-v2.2.0-arm64.apk --clobber
+          gh release upload v2.3.0 out/RBeat-v2.3.0-arm64.apk --clobber
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
