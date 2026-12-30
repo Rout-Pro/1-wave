@@ -1,5 +1,6 @@
 package app.bbmplay.data
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 
@@ -72,12 +73,12 @@ internal fun serverFlacDetails(input: java.io.InputStream): String? {
 private val losslessToken = Regex("""(?i)\b(?:flac|alac|wav|wave|aiff|lossless|ape|tta|tak|shorten|truehd|mlp|dts-hd ma|dsd\d*)\b""")
 private val highDepth = Regex("""(?i)\b(?:24|32)[ -]bit\b""")
 
-@Serializable data class Ref(val name: String, val id: String? = null)
+@Immutable @Serializable data class Ref(val name: String, val id: String? = null)
 
 /** Where a song's sound comes from. */
 @Serializable enum class Source { YouTube, File, Archive, Radio, Server }
 
-@Serializable
+@Immutable @Serializable
 data class Track(
     /** A YouTube video id, or an address (file path, http link) for the other sources. */
     val id: String,
@@ -104,18 +105,18 @@ data class Track(
 
 @Serializable enum class Kind { Album, Artist, Playlist, Concert, Podcast }
 
-@Serializable
+@Immutable @Serializable
 data class Card(val kind: Kind, val id: String, val title: String, val subtitle: String = "", val art: String? = null, val params: String? = null)
 
 sealed interface Entry { val key: String }
-data class Song(val track: Track, val rank: Int? = null) : Entry { override val key get() = "s:${track.id}" }
-data class Tile(val card: Card) : Entry { override val key get() = "c:${card.id}" }
+@Immutable data class Song(val track: Track, val rank: Int? = null) : Entry { override val key get() = "s:${track.id}" }
+@Immutable data class Tile(val card: Card) : Entry { override val key get() = "c:${card.id}" }
 
 data class More(val browse: String, val params: String? = null)
-data class Shelf(val title: String, val entries: List<Entry>, val more: More? = null, val strap: String? = null)
-data class Mood(val title: String, val color: Long, val browse: String, val params: String?)
+@Immutable data class Shelf(val title: String, val entries: List<Entry>, val more: More? = null, val strap: String? = null)
+@Immutable data class Mood(val title: String, val color: Long, val browse: String, val params: String?)
 
-data class Feed(val shelves: List<Shelf>, val next: String? = null, val chips: List<Mood> = emptyList(), val moods: List<Pair<String, List<Mood>>> = emptyList())
+@Immutable data class Feed(val shelves: List<Shelf>, val next: String? = null, val chips: List<Mood> = emptyList(), val moods: List<Pair<String, List<Mood>>> = emptyList())
 
 /** An album, a playlist or a concert, opened. */
 data class Collection(

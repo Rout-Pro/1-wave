@@ -393,7 +393,7 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
             Room { room -> val cw = if (room > 700.dp) 380.dp else room * 0.88f
                 val snap = rememberSnapFlingBehavior(st); LazyRow(Modifier.focusGroup().grab(st, true, fling = snap), st, PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = snap) { items((songs.size + rows - 1) / rows) { c -> Grouped(Modifier.width(cw), inset = 14.dp, radius = 24.dp) { for (i in c * rows until minOf((c + 1) * rows, songs.size)) { val t = songs[i]; SongRow(t, pad = 8.dp, number = (s.entries.getOrNull(i) as? Song)?.rank) { app.player.play(songs, i, s.title) } } } } } }
         } else { val st = rememberLazyListState(); LazyRow((if (form == Form.Tv) Modifier.focusRestorer() else Modifier.focusGroup()).grab(st, true), st, contentPadding = PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(if (form == Form.Tv) 20.dp else 15.dp)) {
-            items(s.entries.size) { i -> when (val e = s.entries[i]) { is Tile -> TileView(e.card, tile); is Song -> VideoTile(e.track, tile * 1.35f) { app.player.playRadio(e.track, s.title) } } } } }
+            items(s.entries.size, key = { "$it-${s.entries[it].key}" }, contentType = { if (s.entries[it] is Tile) "tile" else "video" }) { i -> when (val e = s.entries[i]) { is Tile -> TileView(e.card, tile); is Song -> VideoTile(e.track, tile * 1.35f) { app.player.playRadio(e.track, s.title) } } } } }
     }
 }
 @Composable fun tile(): Dp = when { LocalForm.current == Form.Tv -> 158.dp; LocalWide.current -> 176.dp; else -> 168.dp }

@@ -23,6 +23,8 @@ import kotlinx.coroutines.*
 import kotlin.math.*
 
 const val MAKER = "Gyan"
+const val INSTAGRAM_HANDLE = "@r2xgyan"
+const val INSTAGRAM_URL = "https://www.instagram.com/r2xgyan"
 
 /** The first row of the settings: what this is and who made it. */
 @Composable fun AboutRow(modifier: Modifier = Modifier, slim: Boolean = false) { val app = LocalApp.current; val p = paint; val sh = RoundedCornerShape(26.dp)
@@ -44,7 +46,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
     // The remote begins on the button that matters here.
     if (LocalForm.current == Form.Tv) LaunchedEffect(Unit) { if (!been) repeat(40) { delay(60); if (!app.nav.waits && runCatching { first.requestFocus() }.getOrDefault(false)) { been = true; return@LaunchedEffect } } }
     // Each part rises into place, one after the other.
-    val rise = remember { List(4) { Animatable(if (still) 1f else 0f) } }; LaunchedEffect(Unit) { rise.forEachIndexed { i, a -> launch { delay(70L * i); a.animateTo(1f, spring(0.82f, 190f)) } } }
+    val rise = remember { List(5) { Animatable(if (still) 1f else 0f) } }; LaunchedEffect(Unit) { rise.forEachIndexed { i, a -> launch { delay(70L * i); a.animateTo(1f, spring(0.82f, 190f)) } } }
     fun Modifier.rises(i: Int) = graphicsLayer { val v = rise[i].value; alpha = v.coerceIn(0f, 1f); translationY = (1 - v) * 46.dp.toPx(); val s = 0.965f + 0.035f * v; scaleX = s; scaleY = s }
     Box(Modifier.fillMaxSize()) { Lights(Modifier.fillMaxSize().glassSourceOf(aboutGlass))
         CompositionLocalProvider(LocalHaze provides haze, LocalGlassBackdrop provides aboutGlass) {
@@ -60,18 +62,41 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                         Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFB03AFB), Color(0xFF6A4BFF)))).border(1.dp, Color.White.copy(0.5f), CircleShape), contentAlignment = Alignment.Center) { T("G", Type.head, color = Color.White) }
                         Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T("Developed by", Type.small, color = p.soft); T(MAKER, Type.title.copy(fontSize = 23.sp, lineHeight = 29.sp)) } }
                     Spacer(Modifier.height(14.dp))
-                    T("R Beat is free software under the GNU General Public License, version 3, based on 1-wave by Aakash Sharma. The original licence and credit notices are kept in Open-source licences below.", Type.small, Modifier.padding(horizontal = 4.dp), p.soft, lines = 5) } }
-            @Composable fun links(outer: Modifier) { val sh = RoundedCornerShape(28.dp); Column(outer.rises(2).glass(sh).padding(vertical = 7.dp)) {
+                    T("R Beat is free software under the GNU General Public License, version 3. The original licence and credit notices are kept in Open-source licences below.", Type.small, Modifier.padding(horizontal = 4.dp), p.soft, lines = 5) } }
+            @Composable fun links(outer: Modifier) { val sh = RoundedCornerShape(28.dp); Column(outer.rises(3).glass(sh).padding(vertical = 7.dp)) {
                     @Composable fun row(name: String, sub: String, i: androidx.compose.ui.graphics.vector.ImageVector, f: () -> Unit) = Row(Modifier.padding(horizontal = 7.dp).fillMaxWidth().tap(RoundedCornerShape(21.dp), sink = 0.985f, onClick = f).padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Ic(i, 23.dp, p.accent); Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); T(sub, Type.small, color = p.soft, lines = 2) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
+                    row("Instagram $INSTAGRAM_HANDLE", "Follow Gyan on Instagram", Icons.Rounded.Instagram) { app.platform.open(INSTAGRAM_URL) }
+                    Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
                     row("Look for a new version", u.note ?: "You have ${app.platform.version}", Icons.Rounded.SystemUpdateAlt) { sc.launch { u.look(false) } }
                     Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
                     row("Open-source licences", "For the building blocks of the app", Icons.Rounded.Description) { app.nav.go(Page.Licences) }
                     Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
                     row("Source code", "github.com/Rout-Pro/1-wave", Icons.Rounded.Code) { app.platform.open("https://github.com/Rout-Pro/1-wave") } } }
+            @Composable fun qrCard(outer: Modifier) { val bmp = remember { app.platform.qrImage() }; if (bmp == null) return
+                Column(outer.rises(2).glass(RoundedCornerShape(34.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Ic(Icons.Rounded.Instagram, 24.dp, p.accent); Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) { T("Instagram", Type.item); T(INSTAGRAM_HANDLE, Type.small, color = p.soft) } }
+                    Spacer(Modifier.height(14.dp))
+                    Image(bmp, "Instagram QR code for $INSTAGRAM_HANDLE",
+                        Modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(bmp.width.toFloat() / bmp.height.toFloat())
+                            .tap(RoundedCornerShape(24.dp), sink = 0.99f, label = "Open Instagram $INSTAGRAM_HANDLE") { app.platform.open(INSTAGRAM_URL) }
+                            .clip(RoundedCornerShape(24.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+                    Spacer(Modifier.height(10.dp))
+                    T("Scan the code, or tap it to open Instagram", Type.small, color = p.soft, align = TextAlign.Center)
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.weight(1f).tap(RoundedCornerShape(18.dp), sink = 0.97f, label = "Share QR code") { app.platform.shareQr("Share $INSTAGRAM_HANDLE on Instagram", "Follow Gyan on Instagram: $INSTAGRAM_HANDLE\n$INSTAGRAM_URL") }
+                            .clip(RoundedCornerShape(18.dp)).background(p.accent).padding(vertical = 13.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Ic(Icons.Rounded.IosShare, 19.dp, Color.White); Spacer(Modifier.width(8.dp)); T("Share QR", Type.item, color = Color.White) }
+                        Row(Modifier.weight(1f).tap(RoundedCornerShape(18.dp), sink = 0.97f, label = "Copy Instagram link") { app.platform.copy(INSTAGRAM_URL); app.say("Instagram link copied") }
+                            .clip(RoundedCornerShape(18.dp)).background(p.panel.part(0.85f)).border(1.dp, p.line, RoundedCornerShape(18.dp)).padding(vertical = 13.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Ic(Icons.Rounded.Link, 19.dp, p.accent); Spacer(Modifier.width(8.dp)); T("Copy link", Type.item) } } } }
             Rows(Modifier.fillMaxSize(), contentPadding = pads(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { PageTop("About") }
                 // On a television everything stands on one screen, side by side.
                 if (tv) item { Row(Modifier.padding(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { sign(Modifier.weight(1f)); Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(14.dp)) { maker(Modifier.fillMaxWidth()); links(Modifier.fillMaxWidth()) } } }
-                else { item { sign(wide) }; item { maker(wide) }; item { links(wide) } }
-                if (!tv) item { T("© 2026 $MAKER", Type.small, Modifier.rises(3).padding(8.dp), p.soft) }
+                else { item { sign(wide) }; item { maker(wide) }; item { qrCard(wide) }; item { links(wide) } }
+                if (!tv) item { T("© 2026 $MAKER", Type.small, Modifier.rises(4).padding(8.dp), p.soft) }
             } } } }

@@ -73,8 +73,13 @@ object Net {
     internal fun configureDns(settings: Settings) = names.configure(settings.dns, settings.serverHost)
 
     val client: OkHttpClient by lazy {
-        OkHttpClient.Builder().dns(names).connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
-            .apply { cacheDir?.let { cache(Cache(File(it, "http"), 48L shl 20)) } }.build()
+        // Art, shelves and lyrics come from many hosts at once: allow more of them
+        // in parallel than OkHttp's default five per host, and keep connections warm.
+        val dispatcher = okhttp3.Dispatcher().apply { maxRequests = 96; maxRequestsPerHost = 16 }
+        OkHttpClient.Builder().dns(names).dispatcher(dispatcher)
+            .connectionPool(okhttp3.ConnectionPool(12, 5, TimeUnit.MINUTES))
+            .connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
+            .apply { cacheDir?.let { cache(Cache(File(it, "http"), 96L shl 20)) } }.build()
     }
     val media: OkHttpClient by lazy { client.newBuilder().cache(null).readTimeout(20, TimeUnit.SECONDS).build() }
 

@@ -211,6 +211,21 @@ class Droid(private val c: Context) : Platform, CarOptions {
     /** A television often has no browser: then the address itself is shown. */
     override fun open(url: String) { if (!go(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) android.widget.Toast.makeText(c, url.removePrefix("https://"), android.widget.Toast.LENGTH_LONG).show() }
     override fun share(title: String, text: String) { go(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), title)) }
+    private val qr by lazy { runCatching { android.graphics.BitmapFactory.decodeResource(c.resources, R.drawable.r2xgyan_qr).apply { setHasMipMap(true) }.asImageBitmap() }.getOrNull() }
+    override fun qrImage() = qr
+    override fun shareQr(title: String, text: String) {
+        val sent = runCatching {
+            val dir = File(c.cacheDir, "share").apply { mkdirs() }
+            val file = File(dir, "r2xgyan-qr.jpg")
+            c.resources.openRawResource(R.drawable.r2xgyan_qr).use { input -> file.outputStream().use { input.copyTo(it) } }
+            val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", file)
+            val send = Intent(Intent.ACTION_SEND).setType("image/jpeg")
+                .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, text)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            go(Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }.getOrDefault(false)
+        if (!sent) share(title, text)
+    }
     override fun copy(text: String) { c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("R Beat", text)) }
     override fun pickText(done: (String) -> Unit) { activity?.open(done) }
     override fun saveText(name: String, text: String, done: (Boolean) -> Unit) { activity?.write(name, text, done) }

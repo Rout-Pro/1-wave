@@ -102,7 +102,7 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
                     if (sort == 1) { val g = shown.groupBy { it.album?.name.orEmpty() }.toList().sortedWith(compareBy({ it.first.isEmpty() }, { -it.second.size })); val order = g.flatMap { it.second }; var k = 0
                         g.forEach { (al, x) -> val from = k; k += x.size; val ref = x[0].album; item { Row(Modifier.padding(horizontal = sd).padding(top = 16.dp, bottom = 4.dp).then(if (ref?.id != null) Modifier.tap(RoundedCornerShape(14.dp), sink = 0.98f) { app.open(Card(Kind.Album, ref.id, al, name, x[0].art)) } else Modifier), verticalAlignment = Alignment.CenterVertically) { Art(x[0].art, Modifier.size(46.dp), RoundedCornerShape(11.dp), 200); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { T(al.ifEmpty { "Other songs" }, Type.head.copy(fontSize = 17.sp)); T(if (x.size == 1) "1 song" else "${x.size} songs", Type.small, color = p.soft) }; if (ref?.id != null) Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) } }
                             items(x.size) { i -> SongRow(x[i], art = false, number = i + 1) { app.player.play(order, from + i, name) } } } }
-                    else items(shown.size) { i -> SongRow(shown[i], number = if (sort == 0 && q.isBlank()) i + 1 else null) { app.player.play(shown, i, name) } }
+                    else items(shown.size, key = { "song-$it-${shown[it].id}" }, contentType = { "song" }) { i -> SongRow(shown[i], number = if (sort == 0 && q.isBlank()) i + 1 else null) { app.player.play(shown, i, name) } }
                     if (shown.isEmpty()) item { Sorry("No song with these words", Icons.Rounded.SearchOff, null) }; if (songs?.state?.value == Load.Busy) item { Busy() } }
                 "Albums", "Singles" -> { val c = entries.filterIsInstance<Tile>().map { it.card }.let { x -> when (sort) { 1 -> x.sortedBy { year(it).let { y -> if (y == 0) 9999 else y } }; 2 -> x.sortedBy { it.title.lowercase() }; else -> x.sortedByDescending(::year) } }
                     item { T("${c.size} " + if (part.name == "Albums") "albums" else "singles and EPs", Type.head, Modifier.padding(start = sd, top = 6.dp, bottom = 10.dp)); Chips(listOf("Newest", "Oldest", "A to Z"), sort) { sort = it }; Spacer(Modifier.height(16.dp)) }
@@ -118,7 +118,7 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
                             val releases = tiles(parts.mapNotNull { it.shelf }).filter { it.kind == Kind.Album && year(it) > 0 }.sortedByDescending(::year).take(3)
                             if (releases.isNotEmpty()) {
                                 item { Heading("Latest releases") }
-                                items(releases.size) { i -> CardRow(releases[i]) }
+                                items(releases.size, key = { "card-$it-${releases[it].id}" }, contentType = { "card" }) { i -> CardRow(releases[i]) }
                             }
                             if (top.isNotEmpty()) {
                                 item { Heading("Top songs", more = { pick("Songs") }) }

@@ -20,8 +20,8 @@ import java.io.File
 
 /** Where covers are held. On the disk they stay after a restart, so that a page is there at once; in memory they have a fixed place that they never outgrow. [memory] in bytes, or a share that suits the device. */
 fun pictures(p: Platform, memory: Long?) = SingletonImageLoader.setSafe { c -> ImageLoader.Builder(c).components { add(Covers(p)) }
-    .memoryCache { MemoryCache.Builder().apply { if (memory != null) maxSizeBytes(memory) else if (p.weak) maxSizeBytes(24L shl 20) else maxSizePercent(c, 0.22) }.build() }
-    .diskCache { DiskCache.Builder().directory(File(p.cache, "covers").toOkioPath()).maxSizeBytes((if (p.weak) 256L else 512L) shl 20).build() }.build() }
+    .memoryCache { MemoryCache.Builder().apply { if (memory != null) maxSizeBytes(memory) else if (p.weak) maxSizeBytes(24L shl 20) else maxSizePercent(c, 0.28) }.build() }
+    .allowHardware(true).diskCache { DiskCache.Builder().directory(File(p.cache, "covers").toOkioPath()).maxSizeBytes((if (p.weak) 256L else 768L) shl 20).build() }.build() }
 /** Every cover comes in the size it is really shown at, on a watch-sized window as on an 8K screen, and the best one there is of it. What cannot be reached is replaced by the next best, and without a network by any copy that lies on the disk. */
 class Covers(private val p: Platform) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult { val url = chain.request.data as? String ?: return chain.proceed(); if (!url.startsWith("http")) return chain.proceed()

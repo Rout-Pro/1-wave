@@ -40,6 +40,10 @@ interface Platform {
     fun metered(): Boolean = false
     fun open(url: String)
     fun share(title: String, text: String)
+    /** The developer's Instagram QR card, where the platform bundles it. */
+    fun qrImage(): androidx.compose.ui.graphics.ImageBitmap? = null
+    /** Shares the QR picture itself with its link; falls back to sharing the link. */
+    fun shareQr(title: String, text: String) = share(title, text)
     fun copy(text: String)
     fun pickText(done: (String) -> Unit)
     fun saveText(name: String, text: String, done: (Boolean) -> Unit)

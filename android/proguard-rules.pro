@@ -45,3 +45,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# Let R8 widen access for inlining; keep rules above still protect reflection.
+-allowaccessmodification
