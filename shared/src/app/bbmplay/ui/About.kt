@@ -46,7 +46,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
     // Each part rises into place, one after the other.
     val rise = remember { List(4) { Animatable(if (still) 1f else 0f) } }; LaunchedEffect(Unit) { rise.forEachIndexed { i, a -> launch { delay(70L * i); a.animateTo(1f, spring(0.82f, 190f)) } } }
     fun Modifier.rises(i: Int) = graphicsLayer { val v = rise[i].value; alpha = v.coerceIn(0f, 1f); translationY = (1 - v) * 46.dp.toPx(); val s = 0.965f + 0.035f * v; scaleX = s; scaleY = s }
-    Box(Modifier.fillMaxSize()) { Lights(Modifier.fillMaxSize().hazeSource(haze).glassSourceOf(aboutGlass))
+    Box(Modifier.fillMaxSize()) { Lights(Modifier.fillMaxSize().glassSourceOf(aboutGlass))
         CompositionLocalProvider(LocalHaze provides haze, LocalGlassBackdrop provides aboutGlass) {
             val tv = LocalForm.current == Form.Tv; val wide = Modifier.padding(horizontal = side()).widthIn(max = 560.dp).fillMaxWidth()
             @Composable fun sign(outer: Modifier) { val sh = RoundedCornerShape(34.dp); val m = outer.rises(0).glass(sh)

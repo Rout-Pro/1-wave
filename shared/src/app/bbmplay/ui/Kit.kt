@@ -147,7 +147,8 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
 
 fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val backdrop = LocalGlassBackdrop.current
-    val settings = LocalApp.current.library.data.collectAsState().value.settings
+    val app0 = LocalApp.current
+    val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
     val on = !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && settings.glass
     val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
     // One legibility scrim only (R2 Music recipe): words stay readable, shapes behind
@@ -165,7 +166,7 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modi
             highlight = { Highlight.Default },
             effects = {
                 colorControls(brightness = 0.05f, contrast = 1f, saturation = if (strong) 1.35f else 1.45f)
-                blur((if (strong) 24.dp else 16.dp).toPx())
+                blur((if (strong) 20.dp else 13.dp).toPx())
                 lens(
                     (size.minDimension / 6f).coerceAtMost(18.dp.toPx()),
                     (size.minDimension / 2f).coerceAtMost(36.dp.toPx()),

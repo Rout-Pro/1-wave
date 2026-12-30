@@ -230,8 +230,8 @@ class Droid(private val c: Context) : Platform, CarOptions {
         val v = if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
                 else @Suppress("DEPRECATION") c.getSystemService(android.os.Vibrator::class.java)
         if (v?.hasVibrator() == true) {
-            if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(14, 110))
-            else @Suppress("DEPRECATION") v.vibrate(14)
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(8, 45))
+            else @Suppress("DEPRECATION") v.vibrate(8)
         }
     } }
     // Head tracking from the phone's own rotation sensor (not earbuds): yaw becomes orbit pan.
@@ -293,9 +293,9 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override fun touchSound() { runCatching {
         var track = clickTrack
         if (track == null) {
-            val rate = 44100; val frames = rate * 35 / 1000
+            val rate = 44100; val frames = rate * 24 / 1000
             val buf = ShortArray(frames)
-            for (i in buf.indices) { val t = i.toFloat() / frames; buf[i] = (kotlin.math.sin(2 * Math.PI * 1900 * i / rate) * (1 - t) * (1 - t) * 9000).toInt().toShort() }
+            for (i in buf.indices) { val t = i.toFloat() / frames; buf[i] = (kotlin.math.sin(2 * Math.PI * 1400 * i / rate) * (1 - t) * (1 - t) * (1 - t) * 3200).toInt().toShort() }
             track = android.media.AudioTrack.Builder()
                 .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
