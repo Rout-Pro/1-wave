@@ -23,19 +23,97 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * R Beat Extras: the god-level shelf. Every card drives the real engine that already
- * lives in the app (DSP in Sound.kt, player queue, library history) — nothing here is
- * a dummy switch, and every card says its honest limit on its face.
+ * R Beat Extras: the ultra-premium shelf. Every card drives the real engine that
+ * already lives in the app (DSP in Sound.kt, player queue, library history) —
+ * nothing here is a dummy switch, and every card says its honest limit on its face.
+ * Live Lyrics Island is deliberately NOT here (owner excluded it).
  */
+private val MoodWords = listOf(
+    "Party" to listOf("party", "dance", "dj", "remix", "club", "beat", "bass", "dhol", "bhangra", "nach", "disco", "edm"),
+    "Romantic" to listOf("love", "ishq", "pyaar", "pyar", "dil", "romantic", "mohabbat", "sanam", "tere", "meri", "jaan", "heart"),
+    "Chill" to listOf("chill", "lofi", "lo-fi", "slow", "acoustic", "unplugged", "calm", "relax", "soft", "piano"),
+    "Workout" to listOf("workout", "gym", "power", "energy", "run", "beast", "hard", "rage", "phonk", "trap"),
+    "Sad" to listOf("sad", "dard", "bewafa", "judai", "alone", "broken", "rona", "tanhai", "gham", "miss"),
+    "Focus" to listOf("focus", "study", "instrumental", "piano", "flute", "meditation", "ambient", "classical", "raga"),
+)
+
+private fun moodScore(t: Track, mood: Int, plays: Map<String, Int>, likedIds: Set<String>): Int {
+    val hay = (t.title + " " + t.artist).lowercase()
+    val hits = MoodWords[mood].second.count { hay.contains(it) }
+    return hits * 12 + (plays[t.id] ?: 0) * 2 + if (t.id in likedIds) 5 else 0
+}
+
 @Composable
 fun ExtrasView() {
     val app = LocalApp.current; val p = paint
     val d by app.library.data.collectAsState(); val s = d.sound
     fun set(f: (SoundSettings) -> SoundSettings) = app.library.sound { f(it.copy(on = true)) }
     Rows(Modifier.fillMaxSize(), contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { PageTop("R Beat Extras", sub = "God-level features, sab asli engine par") }
+        item { PageTop("R Beat Extras", sub = "Ultra premium features, sab asli engine par") }
 
-        item { ExtraCard(Icons.Rounded.Tune, "Pro Studio", "Parametric EQ, compressor, reverb, pitch/tempo — vocal remover approximate hai, studio stems nahi.") {
+        item { ExtraCard(Icons.Rounded.Album, "AI DJ Pro", "Mood keyword + tumhare taste (plays/likes) se set banta hai — BPM analysis nahi, energy taste-based hai, honest.") {
+            var mood by remember { mutableStateOf(0) }
+            var arc by remember { mutableStateOf(1) }
+            Choice("Mood", MoodWords.map { it.first }, mood) { mood = it }
+            Choice("Energy arc", listOf("Chill start", "Rise", "Peak party", "Cool down"), arc) { arc = it }
+            val hist by app.library.history.collectAsState()
+            val poolSize = remember(d.recent, d.liked, d.downloads, app.own) {
+                (d.recent + d.liked + d.downloads.values.map { it.track } + (app.own ?: emptyList())).distinctBy { it.id }.size
+            }
+            T("$poolSize gaano ke pool se DJ set banega (recent + liked + downloads + device songs).", Type.small, color = p.soft, lines = 2)
+            Spacer(Modifier.height(10.dp))
+            Pill("DJ set chalao", Icons.Rounded.PlayArrow, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
+                val plays = hist.groupingBy { it.i }.eachCount()
+                val likedIds = d.liked.map { it.id }.toHashSet()
+                val pool = (d.recent + d.liked + d.downloads.values.map { it.track } + (app.own ?: emptyList()))
+                    .distinctBy { it.id }
+                if (pool.isEmpty()) { app.say("Pehle kuch gaane suno, DJ tumhara taste seekhega"); return@Pill }
+                val energy = { t: Track -> (plays[t.id] ?: 0) * 2 + if (t.id in likedIds) 5 else 0 }
+                val picked = pool.sortedByDescending { moodScore(it, mood, plays, likedIds) }.take(60)
+                val ordered = when (arc) {
+                    0 -> picked.sortedBy { energy(it) }.take(40)
+                    2 -> picked.sortedByDescending { energy(it) }
+                    3 -> picked.sortedByDescending { energy(it) }.let { it.take(it.size / 3) + it.drop(it.size / 3).sortedBy { t -> energy(t) } }
+                    else -> picked.sortedBy { energy(it) }
+                }
+                set { it.copy(crossfade = if (it.crossfade == 0) 6 else it.crossfade, crossMode = 1) }
+                app.player.play(ordered.take(50), 0, "AI DJ Pro • ${MoodWords[mood].first}")
+                app.say("AI DJ Pro: ${MoodWords[mood].first} set, ${ordered.take(50).size} gaane, beat crossfade on")
+            }
+        } }
+
+        item { ExtraCard(Icons.Rounded.Sensors, "3D Spatial Pro", "Orbit/width/rooms asli DSP par. Head-tracking phone rotation se hai, earbuds tracking nahi — honest label.") {
+            var preset by remember { mutableStateOf(0) }
+            Choice("Spatial preset", listOf("Orbit 8D", "Stage", "Cinema"), preset) { i ->
+                preset = i
+                set { when (i) {
+                    1 -> it.copy(orbit = false, width = 0.65f, room = 0.3f, reverb = 1, crossfeed = 0.25f)
+                    2 -> it.copy(orbit = false, width = 0.45f, room = 0.45f, reverb = 1, bass = 0.3f, crossfeed = 0.4f)
+                    else -> it.copy(orbit = true, width = 0.2f, room = if (it.room == 0f) 0.2f else it.room)
+                } }
+            }
+            Toggle("3D orbit", "Gaana sir ke chaaron taraf ghoomta hai (headphones best)", s.orbit) { set { it.copy(orbit = !it.orbit) } }
+            Knob("Orbit speed", "Kitni tez ghoome", s.orbitSpeed, 0.2f..2.5f, middle = 1f, step = 0.05f) { v -> set { it.copy(orbitSpeed = v, orbit = true) } }
+            Knob("Orbit depth", "Kitna door tak jaye", s.orbitDepth) { v -> set { it.copy(orbitDepth = v, orbit = true) } }
+            Knob("Stereo width", "Left-right kitna phaila ho", s.width, -0.5f..1f, middle = 0f, step = 0.05f) { v -> set { it.copy(width = v) } }
+            Knob("Crossfeed", "Har kaan ko dusri taraf ki halki awaaz (headphones)", s.crossfeed) { v -> set { it.copy(crossfeed = v) } }
+            Choice("Room", listOf("Chhota room", "Bada hall", "Plate"), s.reverb) { i -> set { it.copy(reverb = i, room = listOf(0.25f, 0.5f, 0.35f)[i]) } }
+            var head by remember { mutableStateOf(SpatialHead.on) }
+            Toggle("Head-tracking (phone rotation)", "Phone ghumao, awaaz udhar jhukti hai — earbud tracking nahi hai", head) { head = !head; app.platform.headTrack(head); if (head) set { it.copy(orbit = true) } }
+        } }
+
+        item { ExtraCard(Icons.Rounded.Tune, "Pro Studio", "Parametric EQ, compressor/limiter, reverb, pitch/tempo — vocal remover approximate hai, studio stems nahi.") {
+            var preset by remember { mutableStateOf(0) }
+            Choice("Studio preset", listOf("Flat", "Vocal+", "Bass+", "Bright", "Warm"), preset) { i ->
+                preset = i
+                set { when (i) {
+                    1 -> it.copy(parametric = listOf(EqBand(BandType.Peak, 910f, 2f, 1.1f), EqBand(BandType.Peak, 3600f, 3f, 1.1f)), clarity = 0.4f, comp = 0.35f)
+                    2 -> it.copy(parametric = listOf(EqBand(BandType.LowShelf, 60f, 5f, 0.9f), EqBand(BandType.Peak, 230f, 2f, 1.1f)), bass = 0.5f, comp = 0.3f)
+                    3 -> it.copy(parametric = listOf(EqBand(BandType.HighShelf, 14000f, 4f, 0.8f), EqBand(BandType.Peak, 3600f, 2f, 1.1f)), clarity = 0.6f)
+                    4 -> it.copy(parametric = listOf(EqBand(BandType.HighShelf, 14000f, -2f, 0.8f)), warmth = 0.6f, bass = 0.25f)
+                    else -> it.copy(parametric = emptyList(), bass = 0f, clarity = 0f, warmth = 0f, comp = 0f)
+                } }
+            }
             val hz = listOf(60f, 230f, 910f, 3600f, 14000f)
             hz.forEachIndexed { i, f ->
                 val gain = s.parametric.firstOrNull { it.hz == f }?.gain ?: 0f
@@ -43,111 +121,102 @@ fun ExtrasView() {
                     set { it.copy(parametric = it.parametric.filterNot { b -> b.hz == f } + if (kotlin.math.abs(v) > 0.1f) listOf(EqBand(if (i == 0) BandType.LowShelf else if (i == 4) BandType.HighShelf else BandType.Peak, f, v, 1.1f)) else emptyList()) }
                 }
             }
+            Knob("Bass", "Neeche ki taakat", s.bass) { v -> set { it.copy(bass = v) } }
+            Knob("Clarity", "Upar ki saaf awaaz", s.clarity) { v -> set { it.copy(clarity = v) } }
+            Knob("Warmth", "Valve jaisi gol awaaz", s.warmth) { v -> set { it.copy(warmth = v) } }
             Knob("Compressor", "Awaaz barabar, limiter upar se guard karta hai", s.comp) { v -> set { it.copy(comp = v) } }
             Choice("Reverb", listOf("Room", "Hall", "Plate"), s.reverb) { i -> set { it.copy(reverb = i, room = if (it.room == 0f) 0.35f else it.room) } }
             Knob("Reverb amount", "Kamra kitna bada lage", s.room) { v -> set { it.copy(room = v) } }
             Knob("Pitch", "Sur upar-neeche, tempo alag", s.pitch, 0.7f..1.4f, middle = 1f, step = 0.01f) { v -> set { it.copy(pitch = v) } }
             Knob("Tempo", "Speed alag, pitch alag", s.speed, 0.6f..1.6f, middle = 1f, step = 0.01f) { v -> set { it.copy(speed = v) } }
             Toggle("Vocal remover (approximate)", "Center voice dabti hai; har gaane par saaf nahi hoga", s.sing) { set { it.copy(sing = !it.sing) } }
+            Pill("Studio reset", big = false) { preset = 0; set { it.copy(parametric = emptyList(), bass = 0f, clarity = 0f, warmth = 0f, comp = 0f, room = 0f, pitch = 1f, speed = 1f, sing = false) }; app.say("Pro Studio reset ho gaya") }
         } }
 
-        item { ExtraCard(Icons.Rounded.Sensors, "3D Spatial Pro", "Orbit speed/depth aur rooms asli DSP par. Head-tracking phone rotation se hai, earbuds se nahi.") {
-            Toggle("3D orbit", "Gaana sir ke chaaron taraf ghoomta hai (headphones best)", s.orbit) { set { it.copy(orbit = !it.orbit) } }
-            Knob("Orbit speed", "Kitni tez ghoome", s.orbitSpeed, 0.2f..2.5f, middle = 1f, step = 0.05f) { v -> set { it.copy(orbitSpeed = v, orbit = true) } }
-            Knob("Orbit depth", "Kitna door tak jaye", s.orbitDepth) { v -> set { it.copy(orbitDepth = v, orbit = true) } }
-            Choice("Room", listOf("Chhota room", "Bada hall", "Plate"), s.reverb) { i -> set { it.copy(reverb = i, room = listOf(0.25f, 0.5f, 0.35f)[i]) } }
-            var head by remember { mutableStateOf(SpatialHead.on) }
-            Toggle("Head-tracking (phone rotation)", "Phone ghumao, awaaz udhar jhukti hai — earbud tracking nahi hai", head) { head = !head; app.platform.headTrack(head); if (head) set { it.copy(orbit = true) } }
-        } }
-
-        item { ExtraCard(Icons.Rounded.Album, "AI DJ Pro", "Mood/energy arc tumhare taste (plays/likes) se banta hai — BPM analysis nahi, energy taste-based hai.") {
-            var arc by remember { mutableStateOf(1) }
-            Choice("Energy arc", listOf("Chill", "Rise", "Peak party", "Cool down"), arc) { arc = it }
-            Pill("DJ set chalao", Icons.Rounded.PlayArrow, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
-                val plays0 = app.library.history.value
-                val plays = plays0.groupingBy { it.i }.eachCount()
-                val pool = (d.recent + d.liked + d.downloads.values.map { it.track }).distinctBy { it.id }
-                    .sortedByDescending { plays[it.id] ?: 0 }
-                if (pool.isEmpty()) { app.say("Pehle kuch gaane suno, DJ tumhara taste seekhega"); return@Pill }
-                val ordered = when (arc) {
-                    0 -> pool.reversed()
-                    2 -> pool
-                    3 -> pool.sortedBy { plays[it.id] ?: 0 }
-                    else -> pool.filterIndexed { i, _ -> i % 2 == 0 }.reversed() + pool.filterIndexed { i, _ -> i % 2 == 1 }
-                }
-                set { it.copy(crossfade = if (it.crossfade == 0) 6 else it.crossfade) }
-                app.player.play(ordered.take(50), 0, "AI DJ Pro")
-                app.say("AI DJ Pro: ${ordered.take(50).size} gaane, crossfade on")
-            }
-        } }
-
-        item { ExtraCard(Icons.Rounded.GraphicEq, "Smart Crossfade Pro", "Beat-match approximate hai (tight fade), asli beat grid analysis nahi.") {
+        item { ExtraCard(Icons.Rounded.GraphicEq, "Smart Crossfade Pro", "Beat-match mode engine mein tight fade + tez curve use karta hai — asli beat grid analysis nahi, approximate hai.") {
             Knob("Crossfade", if (s.crossfade == 0) "Off" else "${s.crossfade} seconds", s.crossfade.toFloat(), 0f..12f, step = 1f) { v -> set { it.copy(crossfade = v.roundToInt()) } }
             Choice("Transition", listOf("Smooth", "Beat-match (approximate)"), s.crossMode) { i -> set { it.copy(crossMode = i, crossfade = if (i == 1) 4 else if (it.crossfade == 0) 6 else it.crossfade) } }
+            T(if (s.crossMode == 1) "Beat-match on: fade 2–5 second ke andar tight rahega, curve tez hogi taaki beat na toote." else "Smooth on: lamba barabar fade, chill gaano ke liye best.", Type.small, color = p.soft, lines = 2)
         } }
 
-        item { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass ka rang aur tint tumhare haath mein — dock, header, sheets sab par lagega.") {
-            val hues = listOf("Violet" to 0xFF8B5CF6, "Pink" to 0xFFDB2777, "Cyan" to 0xFF06B6D4, "Amber" to 0xFFF59E0B, "Green" to 0xFF10B981, "Blue" to 0xFF3B82F6)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                hues.forEach { (name, c) ->
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(c), Color(c).copy(alpha = 0.55f))))
-                        .border(if (d.settings.accent == c) 3.dp else 1.dp, if (d.settings.accent == c) Color.White else p.line, CircleShape)
-                        .tap(CircleShape, label = "$name glass") { app.library.settings { it.copy(accent = c) } })
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Pill("Song ke rang par wapas", big = false) { app.library.settings { it.copy(accent = null) } }
-            Knob("Glass tint", "Zyada = ghana glass, kam = saaf glass (blur hamesha rahega)", d.settings.glassTint, 0.6f..1.4f, middle = 1f, step = 0.05f) { v -> app.library.settings { it.copy(glassTint = v) } }
-            Toggle("Liquid glass", "Dock/header/sheets mein background blur", d.settings.glass) { app.library.settings { it.copy(glass = !it.glass) } }
-        } }
-
-        item { ExtraCard(Icons.Rounded.DownloadForOffline, "Offline AI Playlist", "Downloads + device songs, tumhare plays se ranking. Khali ho to khali hi bolega, fake nahi.") {
+        item { ExtraCard(Icons.Rounded.DownloadForOffline, "Offline AI Playlist", "Bina internet: downloads + device songs, mood keyword + plays ranking. Khali ho to khali hi bolega, fake nahi.") {
             val hist by app.library.history.collectAsState()
+            var mood by remember { mutableStateOf(2) }
+            Choice("Mood (offline)", MoodWords.map { it.first }, mood) { mood = it }
             val plays = remember(hist) { hist.groupingBy { it.i }.eachCount() }
-            val pool = remember(d.downloads, app.own, plays) {
+            val likedIds = remember(d.liked) { d.liked.map { it.id }.toHashSet() }
+            val pool = remember(d.downloads, app.own, plays, mood) {
                 (d.downloads.values.map { it.track } + (app.own ?: emptyList())).distinctBy { it.id }
-                    .sortedByDescending { plays[it.id] ?: 0 }
+                    .sortedByDescending { moodScore(it, mood, plays, likedIds) }
             }
             if (pool.isEmpty()) T("Abhi koi download ya device song nahi hai. Gaana download karo, phir yahan offline playlist banegi.", Type.small, color = p.soft, lines = 3)
             else {
-                T("${pool.size} offline gaane ready hain — sabse zyada sune hue pehle.", Type.small, color = p.soft, lines = 2)
+                T("${pool.size} offline gaane ready hain — ${MoodWords[mood].first} mood ke hisaab se lage hue, sabse zyada sune hue upar.", Type.small, color = p.soft, lines = 2)
                 Spacer(Modifier.height(10.dp))
-                Pill("Offline playlist chalao", Icons.Rounded.PlayArrow, filled = true, big = true, modifier = Modifier.fillMaxWidth()) { app.player.play(pool.take(100), 0, "Offline AI Playlist") }
+                Pill("Offline ${MoodWords[mood].first} playlist chalao", Icons.Rounded.PlayArrow, filled = true, big = true, modifier = Modifier.fillMaxWidth()) { app.player.play(pool.take(100), 0, "Offline AI • ${MoodWords[mood].first}") }
+                Spacer(Modifier.height(8.dp))
+                Pill("Shuffle offline", big = true, modifier = Modifier.fillMaxWidth()) { app.player.play(pool.shuffled().take(100), 0, "Offline Shuffle") }
             }
             if (app.own == null) { Spacer(Modifier.height(8.dp)); Pill("Device songs scan karo") { app.readOwn() } }
         } }
 
-        item { ExtraCard(Icons.Rounded.Stadium, "Concert Live", "Hall reverb + crowd layer phone par banta hai — asli concert recording nahi, approximate mahaul hai.") {
+        item { ExtraCard(Icons.Rounded.Stadium, "Concert Live", "Hall reverb + crowd layer phone par banta hai — asli concert recording nahi. Concert finder server NOT CONFIGURED hai.") {
+            var venue by remember { mutableStateOf(1) }
+            Choice("Venue", listOf("Club", "Stadium", "Open air"), venue) { i ->
+                venue = i
+                set { when (i) {
+                    0 -> it.copy(reverb = 0, room = 0.3f, crowd = 0.35f, width = 0.35f, bass = 0.4f)
+                    2 -> it.copy(reverb = 1, room = 0.4f, crowd = 0.45f, width = 0.7f, bass = 0.2f)
+                    else -> it.copy(reverb = 1, room = 0.55f, crowd = 0.6f, width = 0.55f, bass = 0.3f)
+                } }
+            }
             Knob("Crowd layer", "Bheed ki goonj kitni ho", s.crowd) { v -> set { it.copy(crowd = v) } }
+            Knob("Hall size", "Jagah kitni badi lage", s.room) { v -> set { it.copy(room = v, reverb = 1) } }
             Pill("Concert mode lagao", filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
-                set { it.copy(reverb = 1, room = 0.5f, crowd = if (it.crowd == 0f) 0.55f else it.crowd, width = 0.5f, bass = 0.25f) }
+                set { it.copy(reverb = 1, room = if (it.room == 0f) 0.5f else it.room, crowd = if (it.crowd == 0f) 0.55f else it.crowd, width = 0.5f, bass = 0.25f) }
                 app.say("Concert Live on — hall + crowd")
             }
             Spacer(Modifier.height(8.dp))
             Pill("Concert band karo", big = false) { set { it.copy(crowd = 0f, room = 0f, width = 0f) } }
+            Spacer(Modifier.height(8.dp))
+            T("Concert finder: NOT CONFIGURED — paas ke asli concerts ki list ke liye server/key chahiye, fake list nahi dikhayi jayegi.", Type.small, color = p.soft, lines = 3)
         } }
 
-        item { ExtraCard(Icons.Rounded.Headphones, "Headphone Tuning", "Output-type profiles hain (earbuds/headphone/speaker/car) — exact model ki measurement nahi.") {
+        item { ExtraCard(Icons.Rounded.Headphones, "Headphone Tuning", "Output-type profiles hain (earbuds/headphone/Bluetooth/speaker/car/DAC) — exact model ki measurement nahi.") {
             val profiles = listOf(
                 "Earbuds" to EqCurve("Earbuds", -2f, listOf(EqBand(BandType.LowShelf, 90f, 2.5f, 0.8f), EqBand(BandType.Peak, 6500f, -2f, 1.2f))),
                 "Headphones" to EqCurve("Headphones", -1.5f, listOf(EqBand(BandType.Peak, 250f, -1.5f, 1f), EqBand(BandType.HighShelf, 9000f, 2f, 0.7f))),
+                "Bluetooth" to EqCurve("Bluetooth", -2f, listOf(EqBand(BandType.LowShelf, 100f, 2f, 0.8f), EqBand(BandType.Peak, 3000f, 1.5f, 1f), EqBand(BandType.HighShelf, 10000f, -1.5f, 0.7f))),
                 "Speaker" to EqCurve("Speaker", -1f, listOf(EqBand(BandType.LowShelf, 110f, 3f, 0.8f), EqBand(BandType.Peak, 3200f, 1.5f, 0.9f))),
                 "Car" to EqCurve("Car", -2f, listOf(EqBand(BandType.LowShelf, 80f, 4f, 0.8f), EqBand(BandType.Peak, 400f, -2f, 1f), EqBand(BandType.HighShelf, 8000f, 2.5f, 0.7f))),
+                "USB DAC" to EqCurve("USB DAC", 0f, listOf(EqBand(BandType.Peak, 60f, 0.5f, 1f))),
             )
             val chosen = profiles.indexOfFirst { it.first == s.headphones?.name }
             Choice("Output profile", listOf("Off") + profiles.map { it.first }, chosen + 1) { i -> set { it.copy(headphones = if (i == 0) null else profiles[i - 1].second) } }
+            Knob("Fine bass", "Profile ke upar apni pasand", s.bass) { v -> set { it.copy(bass = v) } }
+            Knob("Fine treble", "Profile ke upar saaf awaaz", s.clarity) { v -> set { it.copy(clarity = v) } }
         } }
 
         item { ExtraCard(Icons.Rounded.Bedtime, "Sleep Sound Studio", "Baarish/hawa/samundar/aag phone par banti hai, koi file/server nahi. Timer par awaaz dheere band hogi.") {
             var mix by remember { mutableStateOf(listOf(0f, 0f, 0f, 0f)) }
+            fun apply(m: List<Float>) { mix = m; app.platform.sleepSounds(m[0], m[1], m[2], m[3]) }
+            var preset by remember { mutableStateOf(0) }
+            Choice("Sleep preset", listOf("Apna mix", "Baarish wali raat", "Samundar kinara", "Campfire"), preset) { i ->
+                preset = i
+                when (i) {
+                    1 -> apply(listOf(0.8f, 0.25f, 0f, 0f))
+                    2 -> apply(listOf(0f, 0.35f, 0.85f, 0f))
+                    3 -> apply(listOf(0f, 0.15f, 0f, 0.85f))
+                }
+            }
             val names = listOf("Rain (baarish)", "Wind (hawa)", "Ocean (samundar)", "Fire (aag)")
             names.forEachIndexed { i, name ->
-                Knob(name, "", mix[i]) { v -> mix = mix.mapIndexed { j, x -> if (j == i) v else x }; app.platform.sleepSounds(mix[0], mix[1], mix[2], mix[3]) }
+                Knob(name, "", mix[i]) { v -> preset = 0; apply(mix.mapIndexed { j, x -> if (j == i) v else x }) }
             }
             var timer by remember { mutableStateOf(0) }
             var sleepJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-            Choice("Sleep timer", listOf("Off", "15 min", "30 min", "60 min"), timer) { i ->
-                timer = i; val mins = listOf(0, 15, 30, 60)[i]
+            Choice("Sleep timer", listOf("Off", "15 min", "30 min", "45 min", "60 min", "90 min"), timer) { i ->
+                timer = i; val mins = listOf(0, 15, 30, 45, 60, 90)[i]
                 sleepJob?.cancel(); sleepJob = null
                 if (mins > 0) {
                     app.player.sleep(mins)
@@ -155,39 +224,77 @@ fun ExtrasView() {
                     app.say("Sleep timer: $mins minute, phir sab band")
                 } else app.player.sleep(null)
             }
-            Pill("Sab sleep sounds band", big = false) { sleepJob?.cancel(); sleepJob = null; timer = 0; app.player.sleep(null); mix = listOf(0f, 0f, 0f, 0f); app.platform.sleepSounds(0f, 0f, 0f, 0f) }
+            Pill("Sab sleep sounds band", big = false) { sleepJob?.cancel(); sleepJob = null; timer = 0; preset = 0; app.player.sleep(null); apply(listOf(0f, 0f, 0f, 0f)) }
         } }
 
-        item { ExtraCard(Icons.Rounded.Insights, "Wrapped Film", "Tumhari asli listening history ki story — jo suna wahi dikhega, banawati numbers nahi.") {
+        item { ExtraCard(Icons.Rounded.Insights, "Wrapped Film", "Tumhari asli listening history ki film — jo suna wahi dikhega, banawati numbers nahi.") {
             val hist by app.library.history.collectAsState()
             if (hist.isEmpty()) T("Abhi history khali hai. Kuch gaane suno, phir tumhari Wrapped Film yahan banegi.", Type.small, color = p.soft, lines = 3)
             else {
-                val stats = remember(hist) { Triple(hist.sumOf { it.s } / 60,
-                    hist.groupingBy { it.n }.eachCount().maxByOrNull { it.value },
-                    hist.groupingBy { it.a }.eachCount().maxByOrNull { it.value }) }
-                val totalMin = stats.first; val topSong = stats.second; val topArtist = stats.third
+                val stats = remember(hist) {
+                    val songs = hist.groupingBy { it.n }.eachCount().entries.sortedByDescending { it.value }
+                    val artists = hist.groupingBy { it.a }.eachCount().entries.sortedByDescending { it.value }
+                    Triple(hist.sumOf { it.s } / 60, songs, artists)
+                }
+                val totalMin = stats.first; val topSongs = stats.second; val topArtists = stats.third
                 val slides = listOf(
                     "Tumne ${hist.size} baar gaane suney" to "Kul lagbhag $totalMin minute music",
-                    "Sabse zyada suna" to "${topSong?.key} — ${topSong?.value} baar",
-                    "Top artist" to "${topArtist?.key} — ${topArtist?.value} plays",
+                    "${topSongs.size} alag gaane, ${topArtists.size} alag artists" to "Ye sab tumhari asli history se hai",
+                    "Sabse zyada suna" to "${topSongs.firstOrNull()?.key} — ${topSongs.firstOrNull()?.value} baar",
+                    "Top 3 gaane" to topSongs.take(3).mapIndexed { i, e -> "${i + 1}. ${e.key} (${e.value}x)" }.joinToString("\n"),
+                    "Top artist" to "${topArtists.firstOrNull()?.key} — ${topArtists.firstOrNull()?.value} plays",
                     "R Beat Wrapped" to "Developed by Gyan • ye film tumhari asli history se bani hai",
                 )
                 var at by remember { mutableStateOf(0) }
-                Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(24.dp))
+                var film by remember { mutableStateOf(false) }
+                LaunchedEffect(film, at) {
+                    if (film) { delay(2600); if (at < slides.lastIndex) at++ else film = false }
+                }
+                Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF59E0B))))
                     .padding(20.dp), contentAlignment = Alignment.CenterStart) {
                     Column {
                         T(slides[at].first, Type.title.copy(fontSize = 26.sp, lineHeight = 31.sp), color = Color.White, lines = 3)
                         Spacer(Modifier.height(8.dp))
-                        T(slides[at].second, Type.item, color = Color.White.copy(0.88f), lines = 3)
+                        T(slides[at].second, Type.item, color = Color.White.copy(0.88f), lines = 4)
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            slides.indices.forEach { i ->
+                                Box(Modifier.height(4.dp).weight(1f).clip(RoundedCornerShape(2.dp))
+                                    .background(if (i <= at) Color.White else Color.White.copy(0.35f)))
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill("Peeche", big = true, modifier = Modifier.weight(1f)) { at = (at - 1 + slides.size) % slides.size }
-                    Pill(if (at == slides.lastIndex) "Phir se" else "Aage", filled = true, big = true, modifier = Modifier.weight(1f)) { at = (at + 1) % slides.size }
+                    Pill(if (film) "Film roko" else "Film chalao", Icons.Rounded.PlayArrow, filled = true, big = true, modifier = Modifier.weight(1f)) {
+                        if (film) film = false else { at = 0; film = true }
+                    }
+                    Pill("Aage", big = true, modifier = Modifier.weight(1f)) { film = false; at = (at + 1) % slides.size }
+                }
+                Spacer(Modifier.height(8.dp))
+                Pill("Wrapped share karo", Icons.Rounded.IosShare, big = true, modifier = Modifier.fillMaxWidth()) {
+                    app.platform.share("R Beat Wrapped", "Meri R Beat Wrapped Film\n${hist.size} plays • $totalMin minute music\nTop gaana: ${topSongs.firstOrNull()?.key}\nTop artist: ${topArtists.firstOrNull()?.key}\n— R Beat, Developed by Gyan")
                 }
             }
+        } }
+
+        item { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass ka rang aur tint tumhare haath mein — tint par cap hai taaki dock pill kabhi opaque na ho, background dhundhla dikhta rahega.") {
+            val hues = listOf("Violet" to 0xFF8B5CF6, "Pink" to 0xFFDB2777, "Cyan" to 0xFF06B6D4, "Amber" to 0xFFF59E0B, "Green" to 0xFF10B981, "Blue" to 0xFF3B82F6, "Red" to 0xFFEF4444, "Teal" to 0xFF14B8A6, "Gold" to 0xFFD4A017)
+            hues.chunked(5).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { (name, c) ->
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(c), Color(c).copy(alpha = 0.55f))))
+                            .border(if (d.settings.accent == c) 3.dp else 1.dp, if (d.settings.accent == c) Color.White else p.line, CircleShape)
+                            .tap(CircleShape, label = "$name glass") { app.library.settings { it.copy(accent = c) } })
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            Pill("Song ke rang par wapas", big = false) { app.library.settings { it.copy(accent = null) } }
+            Knob("Glass tint", "Zyada = ghana glass, kam = saaf glass (cap laga hai, pill opaque nahi hoga)", d.settings.glassTint, 0.6f..1.25f, middle = 1f, step = 0.05f) { v -> app.library.settings { it.copy(glassTint = v) } }
+            Toggle("Liquid glass", "Dock/header/sheets mein background blur", d.settings.glass) { app.library.settings { it.copy(glass = !it.glass) } }
         } }
     }
 }
