@@ -48,6 +48,8 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import kotlin.math.*
 
 /** 3D touch: the surface tilts away under the finger or the mouse like a pane of glass, and the light runs after it. It lies flat again as soon as the list moves. */
@@ -158,13 +160,16 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
     // Header: saturation 1.6, blur 24dp, tint 0.30/0.46, lens 14/28, 1dp rim.
     // Sheets (strong): blur 18dp, scrim ~0.46. One scrim only, never a hole.
     val scrim = if (p.dark) Color.Black else Color.White
+    // v2.5.0: scrim halka -- peeche ke gaane/text pill ke andar saaf dhundhle
+    // dikhne chahiye (R2 Music jaisa), pill opaque nahi lagna chahiye. Legibility
+    // blur + rim + icon contrast se aati hai, ghane scrim se nahi.
     val a = ((when {
-        header -> if (p.dark) 0.30f else 0.46f
-        strong -> if (p.dark) 0.46f else 0.52f
-        p.pure -> 0.36f
-        p.dark -> 0.33f
-        else -> 0.38f
-    }) * settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.12f, 0.72f)
+        header -> if (p.dark) 0.14f else 0.22f
+        strong -> if (p.dark) 0.34f else 0.40f
+        p.pure -> 0.20f
+        p.dark -> 0.14f
+        else -> 0.18f
+    }) * settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.05f, if (strong) 0.55f else 0.30f)
     // Press optics (R2 Music): spring press progress adds blur + lens height and a
     // radial glow at the finger. Observe-only: never consumes, taps keep working.
     // Only floating chrome (lift > 0) pays for the pointer watcher.
@@ -199,25 +204,25 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
                 colorControls(
                     brightness = if (header && p.dark) 0f else if (header) 0.04f else 0.05f,
                     contrast = 1f,
-                    saturation = if (header) 1.6f else 1.1f,
+                    saturation = if (header) 1.6f else 1.3f,
                 )
-                blur(((if (header) 24.dp else if (strong) 18.dp else 12.dp).toPx()) + 2.dp.toPx() * pr)
+                blur(((if (header) 16.dp else if (strong) 16.dp else 10.dp).toPx()) + 2.dp.toPx() * pr)
                 if (header) lens(
-                    14.dp.toPx().coerceAtMost(size.minDimension / 3f),
-                    28.dp.toPx().coerceAtMost(size.minDimension / 2f),
+                    16.dp.toPx().coerceAtMost(size.minDimension / 3f),
+                    34.dp.toPx().coerceAtMost(size.minDimension / 2f),
                     depthEffect = false,
                     chromaticAberration = false,
                 ) else lens(
-                    (size.minDimension / 6f).coerceAtMost(20.dp.toPx()) + 2.dp.toPx() * pr,
-                    (size.minDimension / 2f).coerceAtMost(48.dp.toPx()),
+                    (size.minDimension / 5f).coerceAtMost(22.dp.toPx()) + 3.dp.toPx() * pr,
+                    (size.minDimension / 1.6f).coerceAtMost(56.dp.toPx()),
                     depthEffect = false,
-                    chromaticAberration = false,
+                    chromaticAberration = pr > 0.02f,
                 )
             },
             onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
             onDrawSurface = {
                 drawRect(scrim.copy(alpha = a))
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.10f else 0.22f), 0.55f to Color.Transparent))
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.06f else 0.14f), 0.55f to Color.Transparent))
                 val pr = press.value
                 if (pr > 0.01f) drawRect(
                     brush = Brush.radialGradient(
@@ -230,16 +235,58 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
                 )
             },
         )
-        on && h != null -> base.hazeEffect(h) { blurRadius = (if (header) 24.dp else if (strong) 18.dp else 12.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.008f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(scrim.copy(alpha = a))) }
-        else -> base.background(if (p.dark) lerp(p.ground, Color.White, 0.07f) else Color.White)
+        on && h != null -> base.hazeEffect(h) { blurRadius = (if (header) 16.dp else if (strong) 16.dp else 10.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.008f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(scrim.copy(alpha = a))) }
+        else -> base.background((if (p.dark) lerp(p.ground, Color.White, 0.07f) else Color.White).copy(alpha = 0.88f))
     }
     // One thin specular rim only. The old double reflective rim drew a thick
     // outline around every pill and killed the premium read.
     m.then(watcher).drawWithCache {
         val o = shape.createOutline(size, layoutDirection, this)
-        val rim = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.42f else 0.85f), Color.White.copy(if (p.dark) 0.08f else 0.25f), Color.Black.copy(if (p.dark) 0.22f else 0.08f)))
+        val rim = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.55f else 0.90f), Color.White.copy(if (p.dark) 0.10f else 0.28f), Color.Black.copy(if (p.dark) 0.22f else 0.08f)))
         onDrawWithContent { drawContent(); drawOutline(o, rim, style = Stroke(1.dp.toPx())) }
     }
+}
+
+/** The selected dock pill as a real lens droplet (R2 Music LiquidBottomTabs):
+ *  it samples the same sibling page backdrop as the dock, stays nearly clear so
+ *  the songs behind refract and magnify inside it, and on press/drag it inflates
+ *  (layerBlock scale), the lens band deepens, chromatic dispersion switches on
+ *  only while manipulated, and the specular highlight rises 0.38 -> 1.
+ *  Sibling of the backdrop source, never inside it. [lift] 0 rest, 1 dragged. */
+fun Modifier.dropletGlass(lift: () -> Float): Modifier = composed {
+    val p = paint; val backdrop = LocalGlassBackdrop.current
+    val app0 = LocalApp.current
+    val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
+    val on = !app0.light && app0.platform.blurs && LocalForm.current != Form.Tv && settings.glass
+    if (!on || backdrop == null) Modifier else clip(CircleShape).drawBackdrop(
+        backdrop = backdrop,
+        shape = { CircleShape },
+        highlight = { Highlight.Default.copy(alpha = 0.38f + 0.62f * lift().coerceIn(0f, 1f)) },
+        shadow = { Shadow(alpha = lift().coerceIn(0f, 1f)) },
+        innerShadow = { InnerShadow(radius = 8.dp * lift().coerceIn(0f, 1f), alpha = lift().coerceIn(0f, 1f)) },
+        effects = {
+            val pr = lift().coerceIn(0f, 1f)
+            colorControls(brightness = 0.03f, contrast = 1f, saturation = 1.35f)
+            blur((3f - 2f * pr).dp.toPx())
+            lens(
+                (6f + 14f * pr).dp.toPx().coerceAtMost(size.minDimension / 2.5f),
+                (10f + 26f * pr).dp.toPx(),
+                depthEffect = false,
+                chromaticAberration = pr > 0.02f,
+            )
+        },
+        layerBlock = {
+            val pr = lift().coerceIn(0f, 1f)
+            scaleX = 1f + 0.10f * pr
+            scaleY = 1f + 0.16f * pr
+        },
+        onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
+        onDrawSurface = {
+            val pr = lift().coerceIn(0f, 1f)
+            drawRect((if (p.dark) Color.White else Color.Black).copy(alpha = (if (p.dark) 0.10f else 0.06f) * (1f - pr)))
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(0.16f + 0.14f * pr), 0.55f to Color.Transparent))
+        },
+    )
 }
 
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =
@@ -404,7 +451,7 @@ fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { v
         val r = (if (size.width > size.height) size.height * 0.62f else size.width * 0.80f); val a = (if (p.dark) 0.34f else 0.42f) * strength; val c = Offset(at.x * size.width, at.y * size.height)
         drawCircle(Brush.radialGradient(0f to p.glow.copy(a), 0.45f to p.glow.copy(a * 0.72f), 0.75f to lerp(p.glow, p.second, 0.5f).copy(a * 0.25f), 1f to p.second.copy(0f), center = c, radius = r), r, c)
         // Two softer lights further back give the glass something to work with.
-        val e = Offset(size.width - c.x * 0.82f, size.height * 0.80f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.62f), 0.5f to p.second.copy(a * 0.30f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) }
+        val e = Offset(size.width - c.x * 0.82f, size.height * 0.88f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.85f), 0.5f to p.second.copy(a * 0.42f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) }
     if (LocalForm.current == Form.Desk) Box(modifier.fillMaxSize().once(3, light)) else Canvas(modifier.fillMaxSize().thrift()) { light() } }
 
 /** Opaque base keeps the cast shadow outside the surface, including on light backgrounds. */
