@@ -189,7 +189,7 @@ private fun PhoneShell(app: Bbm) {
             RoundB(if (p.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "Light or dark look", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { app.library.settings { it.copy(look = if (p.dark) Look.Light else Look.Dark) } }
         }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
-            Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = compactSettings && song) { _, one -> MiniPlayer(app, one) } }
+            Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 64.dp, 60.dp, 620.dp, flat = false, held = compactSettings && song) { _, one -> MiniPlayer(app, one) } }
         }
     }
 }
@@ -218,8 +218,8 @@ private fun FootBar(app: Bbm, fold: Fold, l: List<Tab>, tall: Dp, less: Dp, most
 /** The tabs; the lit field slides between them. Drawn together, only the present one is left, and a touch opens them again. */
 @Composable
 private fun TabBar(app: Bbm, m: State<Float>, l: List<Tab>, names: Boolean, open: () -> Unit) { val p = paint; val menu = LocalMenu.current; val at = l.indexOfFirst { it.page == app.nav.current.page }.let { if (it >= 0) it else l.indexOfFirst { t -> t.page == app.nav.tab } }; val closed by remember(m) { derivedStateOf { m.value > 0.5f } }; val low = LocalLow.current
-    Box(Modifier.fillMaxSize().glass(CircleShape, lift = 12.dp, clipContent = false)) {
-        if (!closed) Glider(l.size, at, Modifier.fillMaxSize().graphicsLayer { alpha = (1 - m.value * 2f).coerceIn(0f, 1f) }.padding(5.dp), lensDroplet = true, name = { l[it].name }, onPick = { app.nav.go(l[it].page) }, onHold = { i -> if (i < 3) menu(more(app, i, menu)) }) { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { val size = if (names) 23.dp else 26.dp; Sign(l[i].page == Page.SettingsPage, i == at, size, c) { Ic(l[i].icon, size, c) }; if (names) Spacer(Modifier.height(2.dp)); if (names) T(l[i].name, Type.tag.copy(letterSpacing = 0.sp), color = c) } }
+    Box(Modifier.fillMaxSize().glass(CircleShape, lift = 8.dp, clipContent = false, rail = true)) {
+        if (!closed) Glider(l.size, at, Modifier.fillMaxSize().graphicsLayer { alpha = (1 - m.value * 2f).coerceIn(0f, 1f) }.padding(4.dp), lensDroplet = true, name = { l[it].name }, onPick = { app.nav.go(l[it].page) }, onHold = { i -> if (i < 3) menu(more(app, i, menu)) }) { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { val size = if (names) 22.dp else 26.dp; Sign(l[i].page == Page.SettingsPage, i == at, size, c) { Ic(l[i].icon, size, c) }; if (names) Spacer(Modifier.height(2.dp)); if (names) T(l[i].name, Type.tag.copy(letterSpacing = 0.sp), color = c) } }
         else Box(Modifier.fillMaxSize().graphicsLayer { alpha = (m.value * 2f - 1f).coerceIn(0f, 1f) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Enter && e.changes.first().type == PointerType.Mouse) open() } } }.tap(CircleShape, sink = 0.9f, label = "Pages") { app.feel()
             if (low || app.nav.current.page == Page.SettingsPage) {
                 // When there is room for only one button, show every destination.

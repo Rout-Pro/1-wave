@@ -76,9 +76,12 @@ fun Modifier.rising(r: Rise) = graphicsLayer { if (r.on) { val q = r.q; val b = 
 
 /** The two edges of a highlight that slides from place to place. */
 class Stretch(private val a: State<Float>, private val b: State<Float>) { val from get() = min(a.value, b.value); val to get() = max(a.value, b.value) }
-@Composable fun rememberStretch(at: Float): Stretch {
+@Composable fun rememberStretch(at: Float, direct: Boolean = false, lens: Boolean = false): Stretch {
     val a = remember { Animatable(at) }; val b = remember { Animatable(at) }; val still = LocalStill.current
-    LaunchedEffect(at) { if (still) { a.snapTo(at); b.snapTo(at) } else { val up = at > b.value; launch { a.animateTo(at, if (up) Springs.trail else Springs.lead) }; launch { b.animateTo(at, if (up) Springs.lead else Springs.trail) } } }
+    // direct (R2 Music lens drag): position finger ke saath 1:1 (spring 1/1000),
+    // sirf shape peeche rehta hai (trailing spring .92/540); chhodne par settle
+    // .92/680. Aam Glider purane lead/trail springs par hi rehta hai.
+    LaunchedEffect(at, direct, lens) { if (still) { a.snapTo(at); b.snapTo(at) } else if (lens && direct) { launch { a.animateTo(at, spring(1f, 1000f)) }; launch { b.animateTo(at, spring(0.92f, 540f)) } } else if (lens) { launch { a.animateTo(at, spring(0.92f, 680f)) }; launch { b.animateTo(at, spring(0.92f, 540f)) } } else { val up = at > b.value; launch { a.animateTo(at, if (up) Springs.trail else Springs.lead) }; launch { b.animateTo(at, if (up) Springs.lead else Springs.trail) } } }
     return remember { Stretch(a.asState(), b.asState()) }
 }
 

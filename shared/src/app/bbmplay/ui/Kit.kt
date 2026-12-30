@@ -149,7 +149,7 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
     }
 }
 
-fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, header: Boolean = false, clipContent: Boolean = true): Modifier = composed {
+fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, header: Boolean = false, clipContent: Boolean = true, rail: Boolean = false): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val backdrop = LocalGlassBackdrop.current
     val app0 = LocalApp.current
     val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
@@ -159,17 +159,20 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
     // read muddy purple here. Bars: saturation 1.1, blur 12dp, scrim ~0.33.
     // Header: saturation 1.6, blur 24dp, tint 0.30/0.46, lens 14/28, 1dp rim.
     // Sheets (strong): blur 18dp, scrim ~0.46. One scrim only, never a hole.
-    val scrim = if (p.dark) Color.Black else Color.White
+    // Rail (dock) = R2 Music navigationRailTint exact: #111319 alpha .32 dark,
+    // white alpha .30 light. Baaki bars purana black/white scrim.
+    val scrim = if (rail && p.dark) Color(0xFF111319) else if (p.dark) Color.Black else Color.White
     // v2.5.0: scrim halka -- peeche ke gaane/text pill ke andar saaf dhundhle
     // dikhne chahiye (R2 Music jaisa), pill opaque nahi lagna chahiye. Legibility
     // blur + rim + icon contrast se aati hai, ghane scrim se nahi.
     val a = ((when {
         header -> if (p.dark) 0.14f else 0.22f
         strong -> if (p.dark) 0.34f else 0.40f
-        p.pure -> 0.16f
-        p.dark -> 0.11f
-        else -> 0.15f
-    }) * settings.glassTint.coerceIn(0.55f, 1.25f)).coerceIn(0.05f, if (strong) 0.55f else 0.26f)
+        rail -> if (p.dark) 0.32f else 0.30f
+        p.pure -> 0.20f
+        p.dark -> 0.14f
+        else -> 0.18f
+    }) * (if (rail) 1f else settings.glassTint.coerceIn(0.55f, 1.25f))).coerceIn(0.05f, if (strong) 0.55f else if (rail) 0.34f else 0.26f)
     // Press optics (R2 Music): spring press progress adds blur + lens height and a
     // radial glow at the finger. Observe-only: never consumes, taps keep working.
     // Only floating chrome (lift > 0) pays for the pointer watcher.
@@ -207,17 +210,24 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
                 colorControls(
                     brightness = if (header && p.dark) 0f else if (header) 0.04f else 0.05f,
                     contrast = 1f,
-                    saturation = if (header) 1.6f else 1.42f,
+                    saturation = if (header) 1.6f else if (rail) 1.1f else 1.3f,
                 )
-                blur(((if (header) 16.dp else if (strong) 16.dp else 12.dp).toPx()) + 2.dp.toPx() * pr)
+                blur(((if (header) 16.dp else if (strong) 16.dp else if (rail) 12.dp else 10.dp).toPx()) + (if (rail) 0f else 2.dp.toPx() * pr))
                 if (header) lens(
                     16.dp.toPx().coerceAtMost(size.minDimension / 3f),
                     34.dp.toPx().coerceAtMost(size.minDimension / 2f),
                     depthEffect = false,
                     chromaticAberration = false,
+                ) else if (rail) lens(
+                    // R2 rail refraction 0.07 / curve 0.12 / edge 0.012 ka Kyant
+                    // anuvaad: halka bend, press par badhta nahi, chromatic nahi.
+                    12.dp.toPx().coerceAtMost(size.minDimension / 3f),
+                    16.dp.toPx().coerceAtMost(size.minDimension / 2f),
+                    depthEffect = false,
+                    chromaticAberration = false,
                 ) else lens(
-                    (size.minDimension / 4f).coerceAtMost(26.dp.toPx()) + 5.dp.toPx() * pr,
-                    (size.minDimension / 1.35f).coerceAtMost(68.dp.toPx()) + 10.dp.toPx() * pr,
+                    (size.minDimension / 5f).coerceAtMost(22.dp.toPx()) + 3.dp.toPx() * pr,
+                    (size.minDimension / 1.6f).coerceAtMost(56.dp.toPx()),
                     depthEffect = false,
                     chromaticAberration = pr > 0.02f,
                 )
@@ -258,56 +268,120 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
  *  (layerBlock scale), the lens band deepens, chromatic dispersion switches on
  *  only while manipulated, and the specular highlight rises 0.38 -> 1.
  *  Sibling of the backdrop source, never inside it. [lift] 0 rest, 1 dragged. */
-fun Modifier.dropletGlass(lift: () -> Float): Modifier = composed {
+fun Modifier.dropletGlass(lift: () -> Float, pressedScale: Float = 64f / 56f): Modifier = composed {
     val p = paint; val backdrop = LocalGlassBackdrop.current
     val app0 = LocalApp.current
     val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
     val on = !app0.light && app0.platform.blurs && LocalForm.current != Form.Tv && settings.glass
-    // No clip() here: drawBackdrop clips backdrop+surface to the capsule shape
-    // itself, and the layerBlock inflate must spill past the dock edge.
+    // R2 Music LiquidNavigationBar lens ke exact numbers (fletch liquid):
+    // frost 0 lens par, lekin woh jis plane ko sample karta hai uska frost
+    // 1.5dp hai -- isliye yahan blur 1.5dp fixed, andar background dhundhla
+    // dikhta hai, opaque nahi. Saturation 1.10, tint white .012 dark/.018
+    // light, dispersion sirf drag par, scale uniform rail/(rail-8)=1.143.
+    // Refraction fletch .08 rest -> .45 drag hai; Kyant lens units alag hain,
+    // isliye amount 8dp rest -> 46dp drag (wahi ~5.6x ratio, bend saaf dikhe).
+    // No clip(): drawBackdrop shape se clip karta hai, inflate bahar phul sakta hai.
     if (!on || backdrop == null) Modifier else drawBackdrop(
         backdrop = backdrop,
         shape = { CircleShape },
-        highlight = { Highlight.Default.copy(alpha = 0.45f + 0.55f * lift().coerceIn(0f, 1f)) },
+        highlight = { Highlight.Default.copy(alpha = 0.38f + 0.62f * lift().coerceIn(0f, 1f)) },
         shadow = { Shadow(alpha = lift().coerceIn(0f, 1f)) },
-        innerShadow = { InnerShadow(radius = 12.dp * lift().coerceIn(0f, 1f), alpha = lift().coerceIn(0f, 1f)) },
+        innerShadow = { InnerShadow(radius = 8.dp * lift().coerceIn(0f, 1f), alpha = lift().coerceIn(0f, 1f)) },
         effects = {
             val pr = lift().coerceIn(0f, 1f)
-            colorControls(brightness = 0.04f, contrast = 1f, saturation = 1.5f)
-            // Rest par andar ka background saaf dhundhla, drag par thoda clear
-            // taaki bend/magnify dikhe -- opaque kabhi nahi.
-            blur((5f - 2.5f * pr).dp.toPx())
+            colorControls(brightness = 0f, contrast = 1f, saturation = 1.1f)
+            blur(1.5.dp.toPx())
             lens(
-                (10f + 24f * pr).dp.toPx().coerceAtMost(size.minDimension / 1.9f),
-                (18f + 46f * pr).dp.toPx(),
+                (6f + 18f * pr).dp.toPx().coerceAtMost(size.minDimension / 2.2f),
+                (8f + 38f * pr).dp.toPx(),
                 depthEffect = false,
                 chromaticAberration = pr > 0.02f,
             )
         },
         layerBlock = {
             val pr = lift().coerceIn(0f, 1f)
-            scaleX = 1f + 0.16f * pr
-            scaleY = 1f + 0.24f * pr
+            val s = 1f + pr * (pressedScale - 1f)
+            scaleX = s
+            scaleY = s
+            translationY = -1.dp.toPx() * pr
         },
         onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
         onDrawSurface = {
             val pr = lift().coerceIn(0f, 1f)
-            drawRect((if (p.dark) Color.White else Color.Black).copy(alpha = (if (p.dark) 0.07f else 0.04f) * (1f - pr)))
-            drawRect(Brush.verticalGradient(0f to Color.White.copy(0.22f + 0.18f * pr), 0.55f to Color.Transparent))
-            // Specular rim: upar-left chamak, neeche bounce light -- kinara
-            // premium lens jaisa, drag par aur tez.
-            val r = size.minDimension / 2f
-            val inset = 0.9.dp.toPx()
-            drawRoundRect(
-                Brush.linearGradient(
-                    listOf(Color.White.copy((0.55f + 0.45f * pr).coerceAtMost(1f)), Color.White.copy(0.10f), Color.White.copy(0.38f + 0.30f * pr)),
-                    Offset.Zero, Offset(size.width, size.height),
-                ),
-                Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2),
-                CornerRadius((r - inset).coerceAtLeast(0f)), style = Stroke(1.6.dp.toPx()),
-            )
+            drawRect(Color.White.copy(alpha = if (p.dark) 0.012f else 0.018f))
+            // InteractiveHighlight (R2): wash .08 + radial glow .18, radius
+            // minDimension*1.5, lens ke centre par, sirf press/drag par.
+            if (pr > 0.01f) {
+                drawRect(Color.White.copy(0.08f * pr), blendMode = BlendMode.Plus)
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color.White.copy(0.18f), Color.Transparent),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = (size.minDimension * 1.5f).coerceAtLeast(1f),
+                    ),
+                    alpha = pr, blendMode = BlendMode.Plus,
+                )
+            }
         },
-    )
+    ).liquidBubbleHighlight(p.dark) { 0.25f + 0.75f * lift().coerceIn(0f, 1f) }
+}
+
+/** R2 Music LiquidBubbleHighlight exact: convex rim, light upar-left se.
+ *  0.7dp upper rim (.68 dark/.80 light -> .30 @24% -> transparent @52%),
+ *  0.45dp opposite bounce, neeche shade bands 6/3.5/1.5dp, surface sheen
+ *  .055 dark/.045 light. Brushes cached, intensity sirf draw me padha jata hai. */
+fun Modifier.liquidBubbleHighlight(dark: Boolean, intensity: () -> Float): Modifier = drawWithCache {
+    if (size.width <= 0f || size.height <= 0f) {
+        onDrawWithContent { drawContent() }
+    } else {
+        val radius = size.minDimension * 0.5f
+        val silhouette = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius))) }
+        val rimWidth = 0.7.dp.toPx().coerceAtMost(radius)
+        val rimInset = rimWidth / 2f
+        val rim = Path().apply {
+            addRoundRect(RoundRect(rimInset, rimInset, size.width - rimInset, size.height - rimInset, CornerRadius((radius - rimInset).coerceAtLeast(0f))))
+        }
+        val upperReflection = Brush.linearGradient(
+            0f to Color.White.copy(alpha = if (dark) 0.68f else 0.80f),
+            0.24f to Color.White.copy(alpha = 0.30f),
+            0.52f to Color.Transparent,
+            1f to Color.Transparent,
+            start = Offset.Zero, end = Offset(size.width * 0.78f, size.height),
+        )
+        val oppositeReflection = Brush.linearGradient(
+            0f to Color.Transparent,
+            0.62f to Color.Transparent,
+            0.84f to Color.White.copy(alpha = 0.06f),
+            1f to Color.White.copy(alpha = if (dark) 0.28f else 0.34f),
+            start = Offset.Zero, end = Offset(size.width, size.height),
+        )
+        val lowerShade = Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.50f to Color.Transparent,
+            0.74f to Color.Black.copy(alpha = 0.025f),
+            1f to Color.Black.copy(alpha = if (dark) 0.13f else 0.09f),
+            endY = size.height,
+        )
+        val surfaceReflection = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (dark) 0.055f else 0.045f),
+            0.38f to Color.White.copy(alpha = 0.006f),
+            0.64f to Color.Transparent,
+            1f to Color.White.copy(alpha = 0.012f),
+            endY = size.height,
+        )
+        onDrawWithContent {
+            drawContent()
+            val strength = intensity().coerceIn(0f, 1f)
+            if (strength > 0f) clipPath(silhouette) {
+                drawRect(surfaceReflection, alpha = strength)
+                drawPath(silhouette, lowerShade, alpha = strength * 0.40f, style = Stroke(6.dp.toPx().coerceAtMost(radius)))
+                drawPath(silhouette, lowerShade, alpha = strength * 0.50f, style = Stroke(3.5.dp.toPx().coerceAtMost(radius)))
+                drawPath(silhouette, lowerShade, alpha = strength * 0.65f, style = Stroke(1.5.dp.toPx().coerceAtMost(radius)))
+                drawPath(rim, upperReflection, alpha = strength, style = Stroke(rimWidth))
+                drawPath(rim, oppositeReflection, alpha = strength, style = Stroke(0.45.dp.toPx().coerceAtMost(radius)))
+            }
+        }
+    }
 }
 
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =

@@ -72,7 +72,7 @@ jobs:
           cp out/RBeat-arm64.apk out/RBeat-v2.8.0-arm64.apk
           gh release view v2.8.0 >/dev/null 2>&1 || gh release create v2.8.0 --title "R Beat v2.8.0" --notes "- R Beat v2.8.0 (versionCode 224), package app.bbmplay.player
           - Developed by Gyan. GPL-3.0 licence and credit notices kept in Open-source licences.
-          - Dock pill lens aur strong: drag/slide par pill phulta hai (inflate), background lens jaisa bend/magnify saaf dikhta hai, kinare chromatic + specular premium chamak, pill ke andar background dhundhla dikhta hai, opaque bilkul nahi. Spring settle ke saath.
+          - Dock pill R2 Music ke exact numbers par: rail 64dp padding 4dp lens 56dp, rail frost 12dp tint .32/.30 saturation 1.1, lens blur 1.5dp tint .012/.018, drag par uniform inflate 1.143, background bend/magnify, chromatic sirf drag par, bubble highlight rim exact, springs lift .90/520 settle .92/680. Pill andar background dhundhla, opaque nahi.
           - Performance: animation state draw/layer phase me, ek hi page backdrop renderer, list keys/contentType recycling, chromatic sirf drag ke time.
           - Baaki sab rakha: offline device songs auto Home, Extras sirf Settings > R Beat Extras, Room header Groups icon se (live sync server NOT CONFIGURED, chat local), About Instagram @r2xgyan QR, update popup Update Now/Later.
           - Live Lyrics Island bilkul nahi add kiya (owner excluded)."
