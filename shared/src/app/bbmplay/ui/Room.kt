@@ -1,5 +1,6 @@
 package app.bbmplay.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -7,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,6 +101,38 @@ fun RoomView() {
                 }
                 Spacer(Modifier.height(8.dp))
                 T(if (code.isEmpty()) "Dost code daal kar join karega (server lagne ke baad live dikhega)." else "Dost ke join ka wait ho raha hai — server NOT CONFIGURED hai, isliye abhi koi aur yahan live nahi dikhega.", Type.small, color = p.soft, lines = 3)
+            }
+        }
+        item {
+            var chat by rememberSaveable { mutableStateOf(listOf<String>()) }
+            var draft by rememberSaveable { mutableStateOf("") }
+            fun send(text: String) {
+                val t = text.trim(); if (t.isEmpty()) return
+                chat = (chat + t).takeLast(50); draft = ""
+            }
+            Column(Modifier.padding(horizontal = side()).fillMaxWidth().pane(card).padding(18.dp)) {
+                T("Room chat", Type.head)
+                Spacer(Modifier.height(4.dp))
+                T("Chat abhi sirf is phone par hai — room server NOT CONFIGURED hai, isliye message dost ke phone tak live nahi jayega. Fake delivery nahi dikhayi jayegi.", Type.small, color = p.soft, lines = 3)
+                Spacer(Modifier.height(12.dp))
+                if (chat.isEmpty()) T("Abhi koi message nahi. Pehla message likho ya neeche se reaction bhejo.", Type.small, color = p.soft, lines = 2)
+                else chat.forEach { m ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.End) {
+                        Box(Modifier.clip(RoundedCornerShape(18.dp)).background(p.accent.copy(0.18f)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+                            T(m, Type.item, lines = 4)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("🔥 Fire!", "❤️ Love it", "⏭️ Next please", "🔁 Repeat").forEach { r ->
+                        Pill(r, big = false, modifier = Modifier.weight(1f)) { send(r) }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Field(draft, "Room me message likho", Modifier.fillMaxWidth(), icon = Icons.Rounded.Groups, onDone = { send(draft) }) { draft = it.take(200) }
+                Spacer(Modifier.height(10.dp))
+                Pill("Bhejo", filled = true, big = true, modifier = Modifier.fillMaxWidth()) { send(draft) }
             }
         }
         item {
