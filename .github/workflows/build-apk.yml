@@ -69,18 +69,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp out/RBeat-arm64.apk out/RBeat-v2.3.0-arm64.apk
-          gh release view v2.3.0 >/dev/null 2>&1 || gh release create v2.3.0 --title "R Beat v2.3.0" --notes "- R Beat v2.3.0 (versionCode 218), package app.bbmplay.player
+          cp out/RBeat-arm64.apk out/RBeat-v2.4.0-arm64.apk
+          gh release view v2.4.0 >/dev/null 2>&1 || gh release create v2.4.0 --title "R Beat v2.4.0" --notes "- R Beat v2.4.0 (versionCode 219), package app.bbmplay.player
           - Developed by Gyan. Based on 1-wave by Aakash Sharma, GPL-3.0 - licence and credit notices kept.
-          - Home saaf: Room card aur R Beat Extras card Home se hataye. Paused card, Top artists, Recently played seedha pehle jaisa layout.
-          - Double layout hataya: fixed header sirf Home par, baaki har page par uska ek hi header (back + title).
-          - Premium liquid glass R2 Music technique se: Kyant sibling-layer backdrop, vibrancy, deep blur, lens refraction, specular rim - dock, fixed header, mini-player, sheets. Background blur dikhta hai, zyada transparent nahi.
-          - Room header icon se khulta hai, card nahi. Room server NOT CONFIGURED: live sync abhi nahi.
-          - R Beat Extras Settings ke andar hai, Home par nahi.
-          - Header fixed (Home), peeche text blur. Greeting/emoji nahi. Touch sound + haptic.
-          - Update popup Update Now/Later.
-          - R Beat branding, Developed by Gyan."
-          gh release upload v2.3.0 out/RBeat-v2.3.0-arm64.apk --clobber
+          - New R icon: launcher icon aur app ke andar header crest dono premium gradient R, counter me sound-wave bars. Purana 1 hata diya.
+          - Premium liquid glass R2 Music recipe par: black/white scrim, bars saturation 1.1 blur 12dp, header saturation 1.6 blur 24dp, lens refraction, specular rim, press par optical glow. Dock, header, mini-player, sheets.
+          - Aur smooth performance, existing features proper work audit, no crash.
+          - Room header icon se, Extras Settings ke andar. Room server NOT CONFIGURED.
+          - Update popup Update Now/Later. Touch sound + haptic halka."
+          gh release upload v2.4.0 out/RBeat-v2.4.0-arm64.apk --clobber
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

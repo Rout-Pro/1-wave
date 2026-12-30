@@ -226,9 +226,12 @@ class Droid(private val c: Context) : Platform, CarOptions {
     // when the phone's system haptic/touch-sound settings are off, which is why taps felt
     // dead. The Vibrator (VIBRATE permission is declared) and a synthesized soft click
     // always fire; the in-app Settings toggle is the only switch.
+    private val vibrator by lazy {
+        if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+        else @Suppress("DEPRECATION") c.getSystemService(android.os.Vibrator::class.java)
+    }
     override fun tick() { runCatching {
-        val v = if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
-                else @Suppress("DEPRECATION") c.getSystemService(android.os.Vibrator::class.java)
+        val v = vibrator
         if (v?.hasVibrator() == true) {
             if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(8, 45))
             else @Suppress("DEPRECATION") v.vibrate(8)
@@ -252,13 +255,14 @@ class Droid(private val c: Context) : Platform, CarOptions {
             }
             override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
         }
-        headListener = l; sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+        headListener = l; sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
     } }
     // Sleep sounds: synthesized filtered noise (rain/wind/ocean/fire), mixed live, no files, no server.
     @Volatile private var sleepMix = FloatArray(4); @Volatile private var sleepThread: Thread? = null
     override fun sleepSounds(rain: Float, wind: Float, ocean: Float, fire: Float) {
         sleepMix = floatArrayOf(rain, wind, ocean, fire)
         if (sleepMix.all { it <= 0f }) return
+        synchronized(this) {
         if (sleepThread?.isAlive == true) return
         sleepThread = Thread {
             runCatching {
@@ -287,7 +291,9 @@ class Droid(private val c: Context) : Platform, CarOptions {
                 }
                 track.stop(); track.release()
             }
+            synchronized(this@Droid) { if (sleepThread === Thread.currentThread()) sleepThread = null }
         }.apply { isDaemon = true; start() }
+        }
     }
     @Volatile private var clickTrack: android.media.AudioTrack? = null
     override fun touchSound() { runCatching {

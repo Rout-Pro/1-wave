@@ -107,15 +107,17 @@ val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 }
 /** Same, for an explicit backdrop (the sheet layer over the player). */
 @Composable fun Modifier.glassSourceOf(b: LayerBackdrop): Modifier {
-    val on = LocalApp.current.platform.blurs && LocalForm.current != Form.Tv &&
-        LocalApp.current.library.data.collectAsState().value.settings.glass
+    val app0 = LocalApp.current
+    val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
+    val on = app0.platform.blurs && LocalForm.current != Form.Tv && settings.glass
     return if (on) this.layerBackdrop(b) else this
 }
 /** Marks the page layer glass siblings sample. Only while glass is on, so a still page costs nothing. */
 @Composable fun Modifier.glassSource(): Modifier {
     val b = LocalGlassBackdrop.current
-    val on = b != null && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv &&
-        LocalApp.current.library.data.collectAsState().value.settings.glass
+    val app0 = LocalApp.current
+    val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
+    val on = b != null && app0.platform.blurs && LocalForm.current != Form.Tv && settings.glass
     return if (on) this.layerBackdrop(b!!) else this
 }
 /** Haze on skiko does not shrink the blur along with the picture: what is asked for there comes out wider by one over the scale. */
@@ -145,45 +147,99 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
     }
 }
 
-fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
+fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, header: Boolean = false): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val backdrop = LocalGlassBackdrop.current
     val app0 = LocalApp.current
     val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
     val on = !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && settings.glass
-    val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
-    // One legibility scrim only (R2 Music recipe): words stay readable, shapes behind
-    // stay clearly blurred, never so transparent the pill reads as a hole.
-    val a = ((if (p.pure) (if (strong) 0.46f else 0.34f) else if (p.dark) (if (strong) 0.44f else 0.30f) else if (strong) 0.50f else 0.36f) * settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.12f, 0.72f)
-    val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)
+    // R2 Music recipe (LiquidGlass.kt GlassRecipe/HeaderGlassRecipe): the scrim is
+    // plain black in dark, plain white in light -- never a theme-tinted wash, which
+    // read muddy purple here. Bars: saturation 1.1, blur 12dp, scrim ~0.33.
+    // Header: saturation 1.6, blur 24dp, tint 0.30/0.46, lens 14/28, 1dp rim.
+    // Sheets (strong): blur 18dp, scrim ~0.46. One scrim only, never a hole.
+    val scrim = if (p.dark) Color.Black else Color.White
+    val a = ((when {
+        header -> if (p.dark) 0.30f else 0.46f
+        strong -> if (p.dark) 0.46f else 0.52f
+        p.pure -> 0.36f
+        p.dark -> 0.33f
+        else -> 0.38f
+    }) * settings.glassTint.coerceIn(0.55f, 1.5f)).coerceIn(0.12f, 0.72f)
+    // Press optics (R2 Music): spring press progress adds blur + lens height and a
+    // radial glow at the finger. Observe-only: never consumes, taps keep working.
+    // Only floating chrome (lift > 0) pays for the pointer watcher.
+    val scope = rememberCoroutineScope()
+    val press = remember { Animatable(0f, 0.001f) }
+    var touch by remember { mutableStateOf(Offset.Zero) }
+    val pressSpec = remember { spring(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.001f) }
+    val watcher = if (on && backdrop != null && lift > 0.dp && !header) Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                val c = e.changes.firstOrNull() ?: continue
+                if (c.pressed) {
+                    touch = c.position
+                    if (press.targetValue != 1f) scope.launch { press.animateTo(1f, pressSpec) }
+                } else if (press.targetValue != 0f) scope.launch { press.animateTo(0f, pressSpec) }
+            }
+        }
+    } else Modifier
+    val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).clip(shape)
     val m = when {
         // Premium liquid glass, R2 Music / Kyant recipe: real sibling-layer backdrop
-        // capture + vibrancy (saturation) + deep blur + lens refraction at the edge +
-        // specular highlight + one scrim + top sheen. This element is always a sibling
-        // of the captured layer, never inside it (self-sampling crashes).
+        // capture + vibrancy + blur + lens refraction at the edge + specular
+        // highlight + one black/white scrim + top sheen. This element is always a
+        // sibling of the captured layer, never inside it (self-sampling crashes).
         on && backdrop != null -> base.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
-            highlight = { Highlight.Default },
+            highlight = { if (header) Highlight(width = 1.dp) else Highlight.Default },
             effects = {
-                colorControls(brightness = 0.05f, contrast = 1f, saturation = if (strong) 1.35f else 1.45f)
-                blur((if (strong) 20.dp else 13.dp).toPx())
-                lens(
-                    (size.minDimension / 6f).coerceAtMost(18.dp.toPx()),
-                    (size.minDimension / 2f).coerceAtMost(36.dp.toPx()),
+                val pr = press.value
+                colorControls(
+                    brightness = if (header && p.dark) 0f else if (header) 0.04f else 0.05f,
+                    contrast = 1f,
+                    saturation = if (header) 1.6f else 1.1f,
+                )
+                blur(((if (header) 24.dp else if (strong) 18.dp else 12.dp).toPx()) + 2.dp.toPx() * pr)
+                if (header) lens(
+                    14.dp.toPx().coerceAtMost(size.minDimension / 3f),
+                    28.dp.toPx().coerceAtMost(size.minDimension / 2f),
+                    depthEffect = false,
+                    chromaticAberration = false,
+                ) else lens(
+                    (size.minDimension / 6f).coerceAtMost(20.dp.toPx()) + 2.dp.toPx() * pr,
+                    (size.minDimension / 2f).coerceAtMost(48.dp.toPx()),
                     depthEffect = false,
                     chromaticAberration = false,
                 )
             },
             onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
             onDrawSurface = {
-                drawRect(tint.copy(alpha = a))
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.07f else 0.16f), 0.55f to Color.Transparent))
+                drawRect(scrim.copy(alpha = a))
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.10f else 0.22f), 0.55f to Color.Transparent))
+                val pr = press.value
+                if (pr > 0.01f) drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(0.18f), Color.Transparent),
+                        center = if (touch == Offset.Zero) Offset(size.width / 2f, size.height / 2f) else touch,
+                        radius = (size.minDimension * 1.2f).coerceAtLeast(1f),
+                    ),
+                    alpha = pr,
+                    blendMode = BlendMode.Plus,
+                )
             },
         )
-        on && h != null -> base.hazeEffect(h) { blurRadius = (if (strong) 26.dp else 18.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.008f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(tint.copy(alpha = a))) }
-        else -> base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
+        on && h != null -> base.hazeEffect(h) { blurRadius = (if (header) 24.dp else if (strong) 18.dp else 12.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.008f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(scrim.copy(alpha = a))) }
+        else -> base.background(if (p.dark) lerp(p.ground, Color.White, 0.07f) else Color.White)
     }
-    m.reflectiveRim(shape, p.dark)
+    // One thin specular rim only. The old double reflective rim drew a thick
+    // outline around every pill and killed the premium read.
+    m.then(watcher).drawWithCache {
+        val o = shape.createOutline(size, layoutDirection, this)
+        val rim = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.42f else 0.85f), Color.White.copy(if (p.dark) 0.08f else 0.25f), Color.Black.copy(if (p.dark) 0.22f else 0.08f)))
+        onDrawWithContent { drawContent(); drawOutline(o, rim, style = Stroke(1.dp.toPx())) }
+    }
 }
 
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =

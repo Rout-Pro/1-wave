@@ -182,11 +182,11 @@ private fun PhoneShell(app: Bbm) {
         // sibling of the backdrop source (never inside it), so page content passes
         // behind it and shows blurred inside the glass, like R2 Music's floating header.
         if (home) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 14.dp).padding(top = head + 6.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Box(Modifier.height(56.dp).glass(CircleShape, lift = 12.dp).padding(start = 7.dp, end = 16.dp), contentAlignment = Alignment.Center) { Crest(tall = 44.dp) }
+            Box(Modifier.height(56.dp).glass(CircleShape, lift = 12.dp, header = true).padding(start = 7.dp, end = 16.dp), contentAlignment = Alignment.Center) { Crest(tall = 44.dp) }
             Spacer(Modifier.weight(1f)); HomeUpdates()
-            RoundB(Icons.Rounded.Mic, "Voice search", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp)) { if (app.platform.hasVoice) app.platform.listen { w -> app.nav.ask = w; app.nav.spot = true } else app.nav.spot = true }
-            RoundB(Icons.Rounded.Groups, "Listen Together room", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp)) { app.nav.go(Page.Room) }
-            RoundB(if (p.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "Light or dark look", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp)) { app.library.settings { it.copy(look = if (p.dark) Look.Light else Look.Dark) } }
+            RoundB(Icons.Rounded.Mic, "Voice search", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { if (app.platform.hasVoice) app.platform.listen { w -> app.nav.ask = w; app.nav.spot = true } else app.nav.spot = true }
+            RoundB(Icons.Rounded.Groups, "Listen Together room", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { app.nav.go(Page.Room) }
+            RoundB(if (p.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "Light or dark look", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { app.library.settings { it.copy(look = if (p.dark) Look.Light else Look.Dark) } }
         }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = compactSettings && song) { _, one -> MiniPlayer(app, one) } }
@@ -255,7 +255,7 @@ private fun MiniPlayer(app: Bbm, small: Boolean) {
         Row(Modifier.fillMaxSize().padding(start = 7.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 // The song's way round its own picture.
-                Box(Modifier.size(if (small) 50.dp else 54.dp).drawBehind { val w = 2.5.dp.toPx(); val v = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f; val o = Offset(w / 2, w / 2); val z = Size(size.width - w, size.height - w); drawArc(p.text.copy(0.14f), 0f, 360f, false, o, z, style = Stroke(w)); drawArc(p.accent, -90f, 360f * v, false, o, z, style = Stroke(w, cap = StrokeCap.Round)) }, contentAlignment = Alignment.Center) { Art(t.art, Modifier.size(if (small) 42.dp else 46.dp).origin(true), CircleShape, 320, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote) }
+                Box(Modifier.size(if (small) 50.dp else 54.dp).drawBehind { val w = 2.5.dp.toPx(); val v = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f; val o = Offset(w / 2, w / 2); val z = Size(size.width - w, size.height - w); drawArc(p.text.copy(0.14f), 0f, 360f, false, o, z, style = Stroke(w)); drawArc(p.accent, -90f, 360f * v, false, o, z, style = Stroke(w, cap = StrokeCap.Round)) }, contentAlignment = Alignment.Center) { Art(t.art, Modifier.size(if (small) 42.dp else 46.dp).origin(true), CircleShape, 200, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote) }
                 Spacer(Modifier.width(11.dp)); Column { T(t.title, Type.item.copy(fontSize = if (small) 16.sp else 17.sp)); val e = s.error; if (e != null) T(e, Type.small, color = p.accent) else T(t.artist, Type.small, color = paint.soft) } }
             if (!small) Heart(t, 42.dp); PlayPause(46.dp, Color.White, Color.Black); if (!small) RoundB(Icons.Rounded.SkipNext, "Next", 42.dp, 27.dp) { app.player.next() }
         }

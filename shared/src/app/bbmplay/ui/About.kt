@@ -34,7 +34,7 @@ const val MAKER = "Gyan"
 /** Soft lights in the logo's colours that wander behind the glass. */
 @Composable private fun Lights(modifier: Modifier) { val p = paint; val still = LocalStill.current || LocalForm.current == Form.Tv
     val t = if (still) remember { mutableFloatStateOf(0.8f) } else rememberInfiniteTransition(label = "lights").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(24_000, easing = LinearEasing)), label = "lights")
-    Canvas(modifier) { drawRect(p.ground); val r = max(size.width, size.height * 0.7f) * 0.52f
+    Canvas(modifier.thrift()) { drawRect(p.ground); val r = max(size.width, size.height * 0.7f) * 0.52f
         fun light(c: Color, x: Float, y: Float, a: Float, k: Float) { val o = Offset(size.width * x, min(size.height, size.width * 1.7f) * y); drawCircle(Brush.radialGradient(0f to c.copy(a), 0.5f to c.copy(a * 0.55f), 1f to c.copy(0f), center = o, radius = r * k), r * k, o) }
         val v = t.value; val a = if (p.dark) 0.62f else 0.46f
         light(Color(0xFFB03AFB), 0.26f + 0.12f * cos(v), 0.20f + 0.05f * sin(v), a, 1f); light(Color(0xFF5B4BFF), 0.80f + 0.10f * sin(v), 0.34f + 0.08f * cos(v), a * 0.85f, 0.92f); light(Color(0xFFFF6BC1), 0.42f + 0.16f * sin(v + 1.4f), 0.62f + 0.06f * cos(v + 0.6f), a * 0.55f, 0.85f) } }

@@ -103,9 +103,11 @@ fun ExtrasView() {
 
         item { ExtraCard(Icons.Rounded.DownloadForOffline, "Offline AI Playlist", "Downloads + device songs, tumhare plays se ranking. Khali ho to khali hi bolega, fake nahi.") {
             val hist by app.library.history.collectAsState()
-            val plays = hist.groupingBy { it.i }.eachCount()
-            val pool = (d.downloads.values.map { it.track } + (app.own ?: emptyList())).distinctBy { it.id }
-                .sortedByDescending { plays[it.id] ?: 0 }
+            val plays = remember(hist) { hist.groupingBy { it.i }.eachCount() }
+            val pool = remember(d.downloads, app.own, plays) {
+                (d.downloads.values.map { it.track } + (app.own ?: emptyList())).distinctBy { it.id }
+                    .sortedByDescending { plays[it.id] ?: 0 }
+            }
             if (pool.isEmpty()) T("Abhi koi download ya device song nahi hai. Gaana download karo, phir yahan offline playlist banegi.", Type.small, color = p.soft, lines = 3)
             else {
                 T("${pool.size} offline gaane ready hain — sabse zyada sune hue pehle.", Type.small, color = p.soft, lines = 2)
@@ -143,24 +145,27 @@ fun ExtrasView() {
                 Knob(name, "", mix[i]) { v -> mix = mix.mapIndexed { j, x -> if (j == i) v else x }; app.platform.sleepSounds(mix[0], mix[1], mix[2], mix[3]) }
             }
             var timer by remember { mutableStateOf(0) }
+            var sleepJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             Choice("Sleep timer", listOf("Off", "15 min", "30 min", "60 min"), timer) { i ->
                 timer = i; val mins = listOf(0, 15, 30, 60)[i]
+                sleepJob?.cancel(); sleepJob = null
                 if (mins > 0) {
                     app.player.sleep(mins)
-                    app.scope.launch { delay(mins * 60_000L); app.platform.sleepSounds(0f, 0f, 0f, 0f); mix = listOf(0f, 0f, 0f, 0f) }
+                    sleepJob = app.scope.launch { delay(mins * 60_000L); app.platform.sleepSounds(0f, 0f, 0f, 0f); mix = listOf(0f, 0f, 0f, 0f) }
                     app.say("Sleep timer: $mins minute, phir sab band")
                 } else app.player.sleep(null)
             }
-            Pill("Sab sleep sounds band", big = false) { mix = listOf(0f, 0f, 0f, 0f); app.platform.sleepSounds(0f, 0f, 0f, 0f) }
+            Pill("Sab sleep sounds band", big = false) { sleepJob?.cancel(); sleepJob = null; timer = 0; app.player.sleep(null); mix = listOf(0f, 0f, 0f, 0f); app.platform.sleepSounds(0f, 0f, 0f, 0f) }
         } }
 
         item { ExtraCard(Icons.Rounded.Insights, "Wrapped Film", "Tumhari asli listening history ki story — jo suna wahi dikhega, banawati numbers nahi.") {
             val hist by app.library.history.collectAsState()
             if (hist.isEmpty()) T("Abhi history khali hai. Kuch gaane suno, phir tumhari Wrapped Film yahan banegi.", Type.small, color = p.soft, lines = 3)
             else {
-                val totalMin = hist.sumOf { it.s } / 60
-                val topSong = hist.groupingBy { it.n }.eachCount().maxByOrNull { it.value }
-                val topArtist = hist.groupingBy { it.a }.eachCount().maxByOrNull { it.value }
+                val stats = remember(hist) { Triple(hist.sumOf { it.s } / 60,
+                    hist.groupingBy { it.n }.eachCount().maxByOrNull { it.value },
+                    hist.groupingBy { it.a }.eachCount().maxByOrNull { it.value }) }
+                val totalMin = stats.first; val topSong = stats.second; val topArtist = stats.third
                 val slides = listOf(
                     "Tumne ${hist.size} baar gaane suney" to "Kul lagbhag $totalMin minute music",
                     "Sabse zyada suna" to "${topSong?.key} — ${topSong?.value} baar",
