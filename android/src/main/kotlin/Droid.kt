@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.*
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.*
 import android.provider.MediaStore
@@ -207,6 +209,42 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override val exact get() = android.os.Build.VERSION.SDK_INT >= 34
     override fun engine(cache: SongCache, key: (Track) -> String): Engine = ExoEngine(c, cache, key, BuildConfig.TV, ::decoded)
     override fun metered() = c.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
+
+    // ---- validated internet, watched live: Home goes offline/online by itself.
+    // A change must hold for a moment before it counts (offline 1.8 s, online 0.6 s),
+    // so switching Wi-Fi/mobile or a slow validation never makes Home flicker.
+    private fun validated(): Boolean {
+        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return false
+        val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull() ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+    private val rawOnline = MutableStateFlow(validated())
+    private val netState = MutableStateFlow(rawOnline.value)
+    override val online: StateFlow<Boolean> = netState
+    init {
+        runCatching {
+            c.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) { rawOnline.value = validated() }
+                    override fun onLost(network: Network) { rawOnline.value = validated() }
+                    override fun onUnavailable() { rawOnline.value = false }
+                    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                        rawOnline.value = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    }
+                })
+        }
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            rawOnline.collectLatest { v -> delay(if (v) 600 else 1800); netState.value = v }
+        }
+    }
+    private val audioPermission
+        get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+    override val audioAllowed: Boolean
+        get() = c.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED
+    override suspend fun allowAudio(): Boolean = activity?.allow(audioPermission) == true
     private fun go(i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     /** A television often has no browser: then the address itself is shown. */
     override fun open(url: String) { if (!go(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) android.widget.Toast.makeText(c, url.removePrefix("https://"), android.widget.Toast.LENGTH_LONG).show() }
