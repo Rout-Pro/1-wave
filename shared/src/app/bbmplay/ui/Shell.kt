@@ -189,7 +189,18 @@ private fun PhoneShell(app: Bbm) {
             Spacer(Modifier.weight(1f)); HomeUpdates()
             RoundB(Icons.Rounded.Mic, "Voice search", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { if (app.platform.hasVoice) app.platform.listen { w -> app.nav.ask = w; app.nav.spot = true } else app.nav.spot = true }
             RoundB(Icons.Rounded.Groups, "Listen Together room", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { app.nav.go(Page.Room) }
-            RoundB(if (p.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "Light or dark look", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { app.library.settings { it.copy(look = if (p.dark) Look.Light else Look.Dark) } }
+            Box(Modifier.size(52.dp).glass(CircleShape, lift = 12.dp, header = true)
+                .tap(CircleShape, sink = 0.86f, label = "Light or dark look") { app.library.settings { it.copy(look = if (p.dark) Look.Light else Look.Dark) } }
+                .semantics { contentDescription = "Light or dark look" }, contentAlignment = Alignment.Center) {
+                AnimatedContent(p.dark, transitionSpec = {
+                    (fadeIn(tween(220)) + scaleIn(spring(0.62f, 420f), 0.55f) + slideInVertically(spring(0.8f, 420f)) { it / 2 })
+                        .togetherWith(fadeOut(tween(140)) + scaleOut(tween(160), 0.55f) + slideOutVertically(tween(160)) { -it / 2 })
+                }, label = "themeIcon") { dark ->
+                    Box(Modifier.graphicsLayer { rotationZ = if (dark) 0f else 0f }) {
+                        Ic(if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, 24.dp, p.text)
+                    }
+                }
+            }
         }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter).graphicsLayer { val k = entered.value; alpha = k.coerceIn(0f, 1f); translationY = (1f - k) * 34.dp.toPx(); val z = 0.97f + 0.03f * k; scaleX = z; scaleY = z }, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 64.dp, 60.dp, 620.dp, flat = false, held = compactSettings && song) { _, one -> MiniPlayer(app, one) } }
