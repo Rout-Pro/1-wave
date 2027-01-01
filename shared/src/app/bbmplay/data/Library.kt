@@ -36,6 +36,8 @@ data class Settings(
     val dns: DnsMode = DnsMode.System,
     /** Glass scrim strength multiplier from Glass Theme Studio. */ val glassTint: Float = 1f,
     /** Update version the user put aside with Later; never pop it again. */ val dismissedUpdate: String = "",
+    /** Extras: double-tap seek in the player; theme follows album art. */
+    val gesturePlayer: Boolean = false, val albumTheme: Boolean = true,
 )
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)
