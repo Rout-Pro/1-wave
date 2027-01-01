@@ -3,22 +3,22 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Copy verified versioned asset to permanent store asset
+      - name: Copy verified build artifact to permanent store asset
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p out
-          gh release download v2.8.1 --repo Rout-Pro/1-wave --pattern RBeat-v2.8.1-arm64.apk --dir out
+          gh run download 53165211047 --repo Rout-Pro/1-wave --name rbeat-apk --dir out
           ls -l out/
-          echo "83caead935b66a5d0321a6608be5f7c16bbebb72d58c2da0f72329fd708a675f  out/RBeat-v2.8.1-arm64.apk" | sha256sum -c -
-          cp out/RBeat-v2.8.1-arm64.apk out/RBeat-v2.8.2-arm64.apk
-          gh release upload v2.8.2 out/RBeat-v2.8.2-arm64.apk --repo Rout-Pro/1-wave --clobber
-          cp out/RBeat-v2.8.1-arm64.apk out/RBeat-arm64.apk
+          echo "9ea334a4ed0d4fd3d4d3fc6124781e85b933d9751fa14b2e9f02de8303b54541  out/RBeat-arm64.apk" | sha256sum -c -
+          cp out/RBeat-arm64.apk out/RBeat-v2.8.3-arm64.apk
+          gh release upload v2.8.3 out/RBeat-v2.8.3-arm64.apk --repo Rout-Pro/1-wave --clobber
           gh release upload store out/RBeat-arm64.apk --repo Rout-Pro/1-wave --clobber
           gh release view store --repo Rout-Pro/1-wave
