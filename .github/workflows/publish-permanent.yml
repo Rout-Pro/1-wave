@@ -14,9 +14,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          gh release download v2.8.0 --repo Rout-Pro/1-wave --pattern RBeat-v2.8.0-arm64.apk --dir out
+          gh release download v2.8.1 --repo Rout-Pro/1-wave --pattern RBeat-v2.8.1-arm64.apk --dir out
           ls -l out/
-          echo "abf064eba333e6ca90c27e11a5f248d236a0d658dfb751b0989c53a3d5cd9cb0  out/RBeat-v2.8.0-arm64.apk" | sha256sum -c -
-          cp out/RBeat-v2.8.0-arm64.apk out/RBeat-arm64.apk
+          echo "6d27e227396a440a1a16fe7b761bc00cfa3d489152e9c370520b01fc3477404a  out/RBeat-v2.8.1-arm64.apk" | sha256sum -c -
+          cp out/RBeat-v2.8.1-arm64.apk out/RBeat-arm64.apk
           gh release upload store out/RBeat-arm64.apk --repo Rout-Pro/1-wave --clobber
           gh release view store --repo Rout-Pro/1-wave
