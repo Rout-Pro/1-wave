@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
@@ -28,10 +29,18 @@ import kotlin.math.*
 @Composable
 fun Glider(count: Int, chosen: Int, modifier: Modifier = Modifier, vertical: Boolean = false, radius: Dp = 100.dp, row: Dp = 44.dp, seam: Dp = 0.dp, seamAt: Int = 0, lensDroplet: Boolean = false, name: (Int) -> String, onPick: (Int) -> Unit, onHold: ((Int) -> Unit)? = null, item: @Composable (Int, Color) -> Unit) {
     val p = paint; val app = LocalApp.current; val still = LocalStill.current; val tv = LocalForm.current == Form.Tv; val scope = rememberCoroutineScope(); val pick by rememberUpdatedState(onPick); val present by rememberUpdatedState(chosen)
-    var over by remember { mutableIntStateOf(-1) }; var drag by remember { mutableStateOf<Float?>(null) }; var touch by remember { mutableStateOf(false) }; var spot by remember { mutableStateOf(Offset.Zero) }; var last by remember { mutableIntStateOf(chosen.coerceAtLeast(0)) }; SideEffect { if (chosen >= 0 && last != chosen) last = chosen }
-    val s = if (lensDroplet) rememberStretch(drag ?: last.toFloat(), direct = drag != null, lens = true) else rememberStretch(drag ?: last.toFloat()); val lit = animateFloatAsState(if (chosen >= 0 || drag != null) 1f else 0f, if (still) snap() else tween(160), label = "lit"); val lift = animateFloatAsState(if (drag != null || touch) 1f else 0f, spring(0.90f, 520f), label = "lift")
+    var over by remember { mutableIntStateOf(-1) }; var touch by remember { mutableStateOf(false) }; var spot by remember { mutableStateOf(Offset.Zero) }; var last by remember { mutableIntStateOf(chosen.coerceAtLeast(0)) }; SideEffect { if (chosen >= 0 && last != chosen) last = chosen }
+    // Pill lag fix (v2.8.2): the drag position is a float state that composition
+    // never reads. Before, every finger move recomposed the whole dock (both
+    // label layers + BoxWithConstraints layout) and restarted the glow effect.
+    // Now only the pill layout/draw phases follow the finger; composition runs
+    // on press/release/tab-change only. Glass look and lens numbers untouched.
+    val dragAt = remember { mutableFloatStateOf(last.toFloat()) }; val dragging = remember { mutableStateOf(false) }
+    LaunchedEffect(last) { if (!dragging.value) dragAt.floatValue = last.toFloat() }
+    val s = rememberLensStretch(dragAt, dragging, lensDroplet)
+    val lit = animateFloatAsState(if (chosen >= 0 || dragging.value) 1f else 0f, if (still) snap() else tween(160), label = "lit"); val lift = animateFloatAsState(if (dragging.value || touch) 1f else 0f, spring(0.90f, 520f), label = "lift")
     val a = remember { Animatable(0f) }; val b = remember { Animatable(0f) }; val glow = remember { Animatable(0f) }
-    LaunchedEffect(over, drag != null) { if (over >= 0 && drag == null) { val to = over.toFloat(); if (glow.value < 0.05f) { a.snapTo(to); b.snapTo(to) } else { val up = to > b.value; launch { a.animateTo(to, if (up) Springs.trail else Springs.lead) }; launch { b.animateTo(to, if (up) Springs.lead else Springs.trail) } }; launch { glow.animateTo(1f, tween(140)) } } else glow.animateTo(0f, tween(220)) }
+    LaunchedEffect(over, dragging.value) { if (over >= 0 && !dragging.value) { val to = over.toFloat(); if (glow.value < 0.05f) { a.snapTo(to); b.snapTo(to) } else { val up = to > b.value; launch { a.animateTo(to, if (up) Springs.trail else Springs.lead) }; launch { b.animateTo(to, if (up) Springs.lead else Springs.trail) } }; launch { glow.animateTo(1f, tween(140)) } } else glow.animateTo(0f, tween(220)) }
     fun DrawScopeLike.place(v: Float): Float = if (vertical) v * row.toPx() + seam.toPx() * (v - (seamAt - 1)).coerceIn(0f, 1f) else v * size.width / count
     fun DrawScopeLike.pane(from: Float, to: Float): Rect { val u = if (vertical) row.toPx() else size.width / count; val x = place(from); val y = place(to) + u; return if (vertical) Rect(0f, x, size.width, y) else Rect(x, 0f, y, size.height) }
     val selection = if (p.dark) Color(0xFF52728A).copy(.22f) else Color(0xFFB8D4ED).copy(.30f)
@@ -43,10 +52,13 @@ fun Glider(count: Int, chosen: Int, modifier: Modifier = Modifier, vertical: Boo
     Box(modifier.focusGroup().pointerInput(count, vertical) { awaitPointerEventScope { var start = Offset.Zero; val slop = viewConfiguration.touchSlop
         fun main(o: Offset) = if (vertical) o.y else o.x
         fun at(o: Offset): Float { val u = if (vertical) row.toPx() else size.width.toFloat() / count; val m = main(o) - if (vertical && main(o) > seamAt * u + seam.toPx() / 2) seam.toPx() else 0f; return (m / u - 0.5f).coerceIn(0f, count - 1f) }
+        var tick = -1
         while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); val c = e.changes.first(); val q = c.position; val mouse = c.type == PointerType.Mouse
-            when { e.type == PointerEventType.Press -> { start = q; touch = true; spot = q; over = at(q).roundToInt() }
-                c.pressed -> { spot = q; val d = q - start; if (drag == null && (!vertical || mouse) && abs(main(d)) > slop && abs(main(d)) > d.getDistance() * 0.7f) { app.feel(); drag = at(q) }; if (drag != null) { c.consume(); drag = at(q); val i = at(q).roundToInt(); if (i != over) { over = i; app.feel() } } }
-                e.type == PointerEventType.Release -> { if (drag != null) { c.consume(); val i = at(q).roundToInt(); drag = null; if (i != present) pick(i) }; touch = false; if (!mouse) over = -1 }
+            when { e.type == PointerEventType.Press -> { start = q; touch = true; tick = at(q).roundToInt(); if (mouse) { spot = q; over = tick } }
+                c.pressed -> { val d = q - start; if (!dragging.value && (!vertical || mouse) && abs(main(d)) > slop && abs(main(d)) > d.getDistance() * 0.7f) { app.feel(); dragging.value = true; dragAt.floatValue = at(q) }
+                    if (dragging.value) { c.consume(); dragAt.floatValue = at(q); val i = at(q).roundToInt(); if (i != tick) { tick = i; app.feel() } }
+                    else if (mouse) { spot = q; over = at(q).roundToInt() } }
+                e.type == PointerEventType.Release -> { if (dragging.value) { c.consume(); val i = at(q).roundToInt(); dragging.value = false; dragAt.floatValue = i.toFloat(); if (i != present) pick(i) }; touch = false; if (!mouse) over = -1 }
                 e.type == PointerEventType.Exit || !mouse -> { if (!touch) over = -1 }
                 else -> { spot = q; over = at(q).roundToInt() } } } } }) {
         Canvas(Modifier.matchParentSize()) { val d = DrawScopeLike(size, this); val r = CornerRadius(radius.toPx().coerceAtMost(size.minDimension / 2)); val g = glow.value
@@ -62,11 +74,17 @@ fun Glider(count: Int, chosen: Int, modifier: Modifier = Modifier, vertical: Boo
         // Dock droplet: the selected pill itself is a lens over the page backdrop.
         // It rides the same stretch springs, so a drag carries it, release settles
         // it onto the tab, and lift inflates it while the finger holds it.
-        if (lensDroplet && !vertical && lit.value > 0.01f) BoxWithConstraints(Modifier.matchParentSize()) {
-            val cell = maxWidth / count
+        if (lensDroplet && !vertical) Box(Modifier.matchParentSize().layout { measurable, constraints ->
             // R2 geometry: lens width = tabWidth, height = rail-8 (56dp jab rail
-            // 64dp), padding 4dp. Inflate layerBlock uniform scale se aata hai.
-            Box(Modifier.offset(x = cell * s.from).size(width = cell * (s.to - s.from + 1f), height = maxHeight).graphicsLayer { alpha = lit.value.coerceIn(0f, 1f) }.dropletGlass({ lift.value }, pressedScale = (maxHeight.value + 8f) / maxHeight.value))
+            // 64dp), padding 4dp. Position/size are read in the layout phase
+            // only, so dragging relayouts this pill alone — no recomposition.
+            val cell = constraints.maxWidth.toFloat() / count
+            val from = s.from; val w = ((s.to - from + 1f) * cell).roundToInt().coerceAtLeast(1)
+            val placeable = measurable.measure(Constraints.fixed(w, constraints.maxHeight))
+            layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative((from * cell).roundToInt(), 0) }
+        }) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = lit.value.coerceIn(0f, 1f) }
+                .dropletGlass({ lift.value }, pressedScale = 64f / 56f))
         }
         cells(p.text.copy(if (p.dark) 0.82f else 0.74f), true)
         // Repeat the labels in contrasting ink, and only where the bright pane is. While it is carried it also magnifies a little.
