@@ -46,6 +46,7 @@
             <intent-filter><action android:name="androidx.media3.session.MediaLibraryService" /><action android:name="androidx.media3.session.MediaSessionService" /><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
         </service>
         <service android:name=".Lookout" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".NewMusicLookout" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Installed" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".LoadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".HeadsetKey" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>
