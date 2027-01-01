@@ -186,7 +186,9 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, heade
                 val e = awaitPointerEvent(PointerEventPass.Initial)
                 val c = e.changes.firstOrNull() ?: continue
                 if (c.pressed) {
-                    touch = c.position
+                    // Only real movement redraws the glow; a resting finger on
+                    // the dock must not invalidate the glass every event.
+                    if ((c.position - touch).getDistance() > 6f) touch = c.position
                     if (press.targetValue != 1f) scope.launch { press.animateTo(1f, pressSpec) }
                 } else if (press.targetValue != 0f) scope.launch { press.animateTo(0f, pressSpec) }
             }
