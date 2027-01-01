@@ -142,7 +142,7 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     val s by remember { app.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings)
     val dark = when (s.look) { Look.System -> form == Form.Tv || isSystemInDarkTheme(); Look.Light -> false; else -> true }
     val own = s.accent?.let { Color(it) }
-    val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Violet
+    val t = if (!s.albumTheme && own == null) Violet else own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Violet
     // The colours of a new song come in a few small steps and not with every picture: each step paints all that is in sight anew, and that would hold up a page that is just opening.
     var c by remember { mutableStateOf(listOf(t.glow, t.second, t.deep, t.accent)) }; val to = listOf(t.glow, t.second, t.deep, t.accent); val steps = if (still) 1 else if (form == Form.Tv) 4 else if (form == Form.Desk) 6 else 12
     LaunchedEffect(to) { if (c != to) { val from = c; if (steps > 1) delay(260); for (i in 1..steps) { val k = i / steps.toFloat(); c = List(4) { lerp(from[it], to[it], k) }; if (i < steps) delay(55) } } }; val (glow, second, deep, acc) = c
