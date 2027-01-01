@@ -52,13 +52,13 @@ internal fun SmartShuffleCard(app: Bbm, d: LibraryData) {
     val hist by app.library.history.collectAsState()
     val pool = remember(d.recent, d.liked, d.downloads, d.playlists, app.own) { tastePool(app, d) }
     ExtraCard(Icons.Rounded.Shuffle, "Smart Shuffle Pro",
-        "Taste-weighted shuffle: zyada sune/liked gaane zyada chance, ek hi artist lagataar nahi. Server AI nahi, phone par hi hisaab hai.") {
-        Choice("Shuffle style", listOf("Taste mix", "Fresh (kam sune hue)", "Artist spread"), mode) { mode = it }
-        T("${pool.size} gaano ke pool se shuffle banega (recent + liked + downloads + device + playlists).",
+        "Taste-weighted shuffle: songs you play and like get a higher chance, and the same artist never plays back to back. The maths runs on your phone, not a server.") {
+        Choice("Shuffle style", listOf("Taste mix", "Fresh (rarely played)", "Artist spread"), mode) { mode = it }
+        T("The shuffle is built from a pool of ${pool.size} songs (recent + liked + downloads + device + playlists).",
             Type.small, color = p.soft, lines = 2)
         Spacer(Modifier.height(10.dp))
-        Pill("Smart Shuffle chalao", Icons.Rounded.Shuffle, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
-            if (pool.isEmpty()) { app.say("Pehle kuch gaane suno, phir Smart Shuffle taste seekhega"); return@Pill }
+        Pill("Play Smart Shuffle", Icons.Rounded.Shuffle, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
+            if (pool.isEmpty()) { app.say("Play some songs first and Smart Shuffle will learn your taste"); return@Pill }
             val plays = hist.groupingBy { it.i }.eachCount()
             val likedIds = d.liked.map { it.id }.toHashSet()
             val recentAt = d.recent.mapIndexed { i, t -> t.id to i }.toMap()
@@ -85,7 +85,7 @@ internal fun SmartShuffleCard(app: Bbm, d: LibraryData) {
                 out += pick
             }
             app.player.play(out.take(100), 0, "Smart Shuffle Pro")
-            app.say("Smart Shuffle Pro: ${out.take(100).size} gaane, ${listOf("Taste mix", "Fresh", "Artist spread")[mode]}")
+            app.say("Smart Shuffle Pro: ${out.take(100).size} songs, ${listOf("Taste mix", "Fresh", "Artist spread")[mode]}")
         }
     }
 }
@@ -109,16 +109,16 @@ internal fun KaraokeCard(app: Bbm) {
         while (st.playing) { delay(120); pos = app.player.positionMs }
     }
     ExtraCard(Icons.Rounded.Lyrics, "Lyrics Karaoke",
-        "Chal rahe gaane ki synced line badi dikhti hai, shabd ke saath progress. Synced lyrics na mile to plain lyrics, fake timing nahi.") {
+        "The current synced line is shown large with word progress. Without synced lyrics it falls back to plain lyrics, never fake timing.") {
         when {
-            t == null -> T("Pehle koi gaana chalao, karaoke yahan usi ke saath chalega.", Type.small, color = p.soft, lines = 2)
-            t.live -> T("Live audio ke lyrics nahi hote — koi studio gaana chalao.", Type.small, color = p.soft, lines = 2)
-            lyrics == null -> T("\"${t.title}\" ke lyrics dhoondh rahe hain… na mile to yahi bata dega, banawati line nahi ayegi.",
+            t == null -> T("Play a song first and karaoke will follow it here.", Type.small, color = p.soft, lines = 2)
+            t.live -> T("Live audio has no lyrics. Play a studio song.", Type.small, color = p.soft, lines = 2)
+            lyrics == null -> T("\"${t.title}\" lyrics are being searched… if none are found, it will say so here. No made-up lines.",
                 Type.small, color = p.soft, lines = 3)
             else -> {
                 val ly = lyrics!!
                 if (!ly.synced || ly.lines.isEmpty()) {
-                    T("Is gaane ke synced lyrics nahi mile — plain lyrics player ke Lyrics tab mein hain. Karaoke ke liye synced wala gaana chalao.",
+                    T("No synced lyrics were found for this song. Plain lyrics are in the player's Lyrics tab. Play a song with synced lyrics for karaoke.",
                         Type.small, color = p.soft, lines = 3)
                 } else {
                     val at = ly.lines.indexOfLast { it.start <= pos + 120 }.coerceAtLeast(0)
@@ -200,7 +200,7 @@ internal fun VisualizerCard(app: Bbm) {
         }
     }
     ExtraCard(Icons.Rounded.GraphicEq, "Visualizer Pro",
-        "Asli FFT spectrum hai (phone par banta hai) — gaana band ho to bars bhi band. Card screen se hate to kaam ruk jata hai, battery bachegi.") {
+        "A real FFT spectrum, computed on your phone. When the music stops, the bars stop. It pauses off-screen to save battery.") {
         Choice("Visualizer style", listOf("Bars", "Wave", "Ring"), style) { style = it }
         val sh = RoundedCornerShape(24.dp)
         Canvas(Modifier.fillMaxWidth().height(170.dp).clip(sh)
@@ -252,8 +252,8 @@ internal fun VisualizerCard(app: Bbm) {
                 }
             }
         }
-        Knob("Sensitivity", "Bars kitni uchhlein", sens, 0.5f..2f, middle = 1f, step = 0.05f) { sens = it }
-        if (!st.playing) T("Gaana chalao — visualizer usi ki asli awaaz par nachega.", Type.small, color = p.soft, lines = 2)
+        Knob("Sensitivity", "How high the bars jump", sens, 0.5f..2f, middle = 1f, step = 0.05f) { sens = it }
+        if (!st.playing) T("Play a song and the visualizer will move to its real sound.", Type.small, color = p.soft, lines = 2)
     }
 }
 
@@ -296,9 +296,9 @@ internal fun PlaylistCoverCard(app: Bbm, d: LibraryData) {
     var style by remember { mutableStateOf(0) }
     var roll by remember { mutableStateOf(0) }
     ExtraCard(Icons.Rounded.Album, "Playlist Cover Studio",
-        "Cover phone par banta hai (generative art, cloud AI nahi) — naam aur gaano se rang/shape. Image share ho jati hai; playlist ke andar cover set karna abhi model mein nahi hai, honest.") {
+        "The cover is generated on your phone from the playlist name and songs. No cloud AI. The image can be shared; setting it inside the playlist is not supported yet.") {
         if (d.playlists.isEmpty()) {
-            T("Pehle ek playlist banao, phir uska cover yahan banega.", Type.small, color = p.soft, lines = 2)
+            T("Create a playlist first, then its cover can be made here.", Type.small, color = p.soft, lines = 2)
         } else {
             val pl = d.playlists[chosen.coerceIn(0, d.playlists.lastIndex)]
             Choice("Playlist", d.playlists.map { it.name }, chosen.coerceIn(0, d.playlists.lastIndex)) { chosen = it }
@@ -313,19 +313,19 @@ internal fun PlaylistCoverCard(app: Bbm, d: LibraryData) {
                     T(pl.name, Type.title.copy(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
                         color = Color.White, lines = 3)
                     Spacer(Modifier.height(6.dp))
-                    T("${pl.tracks.size} gaane • R Beat", Type.item, color = Color.White.copy(0.85f))
+                    T("${pl.tracks.size} songs • R Beat", Type.item, color = Color.White.copy(0.85f))
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill("Naya design", Icons.Rounded.Refresh, big = true, modifier = Modifier.weight(1f)) { roll++ }
-                Pill("Cover share karo", Icons.Rounded.IosShare, filled = true, big = true, modifier = Modifier.weight(1f)) {
+                Pill("Share cover", Icons.Rounded.IosShare, filled = true, big = true, modifier = Modifier.weight(1f)) {
                     val bmp = ImageBitmap(900, 900)
                     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(bmp), Size(900f, 900f)) {
                         coverArt(seed, colors)
                     }
                     app.platform.shareImage(bmp, "Playlist cover",
-                        "\"${pl.name}\" — ${pl.tracks.size} gaane\nR Beat par bana cover • Developed by Gyan")
+                        "\"${pl.name}\" — ${pl.tracks.size} songs\nCover made in R Beat • Developed by Gyan")
                 }
             }
         }
@@ -346,18 +346,18 @@ internal fun SmartDownloadCard(app: Bbm, d: LibraryData) {
     }
     val want = listOf(10, 25, 50, 100)[count]
     ExtraCard(Icons.Rounded.DownloadForOffline, "Offline Smart Download",
-        "Liked + sabse zyada sune hue gaane pehle download hote hain. Storage aur data tumhara lagega — Wi-Fi setting lagi ho to download Wi-Fi ka wait karega.") {
-        T("Abhi ${d.downloads.size} gaane offline hain. ${candidates.size} aur smart candidates ready hain (liked/recent/playlists se, jo abhi download nahi hue).",
+        "Liked and most-played songs download first. They use your storage and data. With Wi-Fi only on, downloads wait for Wi-Fi.") {
+        T("${d.downloads.size} songs are offline now. ${candidates.size} more smart candidates are ready (from liked, recent and playlists, not downloaded yet).",
             Type.small, color = p.soft, lines = 3)
-        Choice("Kitne gaane", listOf("10 gaane", "25 gaane", "50 gaane", "100 gaane"), count) { count = it }
-        if (d.settings.downloadWifi) T("Wi-Fi only download on hai — mobile data par ye wait karega.", Type.small, color = p.soft, lines = 2)
+        Choice("How many songs", listOf("10 songs", "25 songs", "50 songs", "100 songs"), count) { count = it }
+        if (d.settings.downloadWifi) T("Wi-Fi only downloads are on, so this will wait on mobile data.", Type.small, color = p.soft, lines = 2)
         Spacer(Modifier.height(8.dp))
-        Pill("Smart download shuru karo", Icons.Rounded.DownloadForOffline, filled = true, big = true,
+        Pill("Start smart download", Icons.Rounded.DownloadForOffline, filled = true, big = true,
             modifier = Modifier.fillMaxWidth()) {
-            if (candidates.isEmpty()) { app.say("Smart list khali hai — liked/recent sab already offline hai"); return@Pill }
+            if (candidates.isEmpty()) { app.say("The smart list is empty. Everything liked and recent is already offline."); return@Pill }
             val take = candidates.take(want)
             app.downloads.add(take)
-            app.say("Smart download: ${take.size} gaane queue mein")
+            app.say("Smart download: ${take.size} songs queued")
         }
     }
 }
@@ -366,14 +366,14 @@ internal fun SmartDownloadCard(app: Bbm, d: LibraryData) {
 internal fun WidgetProCard(app: Bbm) {
     val p = paint
     ExtraCard(Icons.Rounded.PictureInPictureAlt, "Widget Pro",
-        "Home screen widget: cover, gaana, artist, prev/play/next aur like — app khole bina. Launcher pin support na kare to manually add karna padega.") {
-        T("Widget par like dabane se gaana liked mein jata hai, cover tap karne se R Beat khulta hai. Gaana badle to widget khud update hota hai.",
+        "Home screen widget with cover, song, artist, previous, play, next and like, without opening the app. If your launcher does not support pinning, add it manually.") {
+        T("Liking from the widget adds the song to Liked. Tapping the cover opens R Beat. The widget updates itself when the song changes.",
             Type.small, color = p.soft, lines = 3)
         Spacer(Modifier.height(10.dp))
-        Pill("Home screen par widget lagao", Icons.Rounded.PictureInPictureAlt, filled = true, big = true,
+        Pill("Add the widget to your home screen", Icons.Rounded.PictureInPictureAlt, filled = true, big = true,
             modifier = Modifier.fillMaxWidth()) {
-            if (app.platform.pinWidget()) app.say("Launcher se widget confirm karo")
-            else app.say("Launcher pin nahi deta — home screen long-press karke R Beat widget add karo")
+            if (app.platform.pinWidget()) app.say("Confirm the widget in your launcher")
+            else app.say("Your launcher does not offer pinning. Long-press the home screen and add the R Beat widget.")
         }
     }
 }
