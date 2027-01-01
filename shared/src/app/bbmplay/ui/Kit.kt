@@ -519,7 +519,18 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         drawRoundRect(p.text.copy(0.16f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h)); val a = x(middle ?: range.start); val b = x(value)
         drawRoundRect(p.accent, Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); val k = h * 0.95f + 2.dp.toPx(); val at = Offset(b.coerceIn(k, (size.width - k).coerceAtLeast(k)), y); drawCircle(Color.Black.copy(0.14f), k + 1.dp.toPx(), at + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, k, at)
     } }
-@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 700f), label = "switch"); Canvas(Modifier.size(48.dp, 28.dp)) { drawRoundRect(lerp(p.text.copy(0.2f), p.accent, x.coerceIn(0f, 1f)), cornerRadius = CornerRadius(size.height)); val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2); drawCircle(Color.Black.copy(0.16f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, r, c) } }
+@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.68f, stiffness = 620f), label = "switch")
+    Canvas(Modifier.size(50.dp, 29.dp)) { val k = x.coerceIn(0f, 1f)
+        drawRoundRect(lerp(p.text.copy(0.20f), p.accent, k), cornerRadius = CornerRadius(size.height))
+        drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(0.22f), Color.Transparent)), cornerRadius = CornerRadius(size.height))
+        // The thumb stretches a little while it travels, then settles round.
+        val stretch = 1f + 0.22f * sin(k * PI.toFloat())
+        val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2)
+        drawCircle(Color.Black.copy(0.18f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.2f.dp.toPx()))
+        drawOval(Color.White, Offset(c.x - r * stretch, c.y - r), Size(r * 2 * stretch, r * 2))
+        if (k > 0.55f) { val a = ((k - 0.55f) / 0.45f).coerceIn(0f, 1f); val w = 1.9f.dp.toPx()
+            drawLine(p.accent.copy(a), c + Offset(-3.6f.dp.toPx(), 0.2f.dp.toPx()), c + Offset(-1.1f.dp.toPx(), 2.8f.dp.toPx()), w, StrokeCap.Round)
+            drawLine(p.accent.copy(a), c + Offset(-1.1f.dp.toPx(), 2.8f.dp.toPx()), c + Offset(3.8f.dp.toPx(), -2.8f.dp.toPx()), w, StrokeCap.Round) } } }
 
 @Composable fun Busy(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { val p = paint; val still = LocalStill.current; val t = if (still) remember { mutableFloatStateOf(1f) } else rememberInfiniteTransition(label = "busy").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "busy")
     Canvas(Modifier.size(46.dp, 30.dp).semantics { contentDescription = "Loading" }) { val w = size.width / 9; for (i in 0..4) { val h = size.height * (0.28f + 0.72f * ((sin(t.value + i * 0.8f) + 1) / 2)); drawRoundRect(p.warm, Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2)) } } }
