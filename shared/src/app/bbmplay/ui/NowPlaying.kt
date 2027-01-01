@@ -413,7 +413,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
                 if (app.library.data.value.settings.gesturePlayer && view == "cover") detectTapGestures(onDoubleTap = { o ->
                     val d = if (o.x < size.width / 2) -10_000L else 10_000L
                     app.player.seek((app.player.positionMs + d).coerceAtLeast(0)); app.feel()
-                    app.say(if (d < 0) "10 second peeche" else "10 second aage")
+                    app.say(if (d < 0) "10 seconds back" else "10 seconds forward")
                 })
             }.pointerInput(Unit) { // Sideways from one face to the next and back.
                 var x = 0f; detectHorizontalDragGestures(onDragStart = { x = 0f }, onDragEnd = { if (abs(x) > 56.dp.toPx()) { val l = listOf("cover", "lyrics", "queue"); val at = l.indexOf(nav.side).coerceAtLeast(0); val to = at + if (x < 0) 1 else -1; if (to in l.indices) { nav.side = l[to]; app.feel() } } }) { c, d -> c.consume(); x += d } }, transitionSpec = { (fadeIn(tween(260)) + scaleIn(spring(0.9f, 300f), 0.97f)) togetherWith fadeOut(tween(160)) }, label = "view") { v -> when (v) { "queue" -> Column { Small(t); QueueView(Modifier.weight(1f)) }; "lyrics" -> Column { Small(t); LyricsView(t, Modifier.weight(1f), size = if (small) 23f else 27f) }
