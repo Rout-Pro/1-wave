@@ -307,6 +307,12 @@ fun ExtrasView() {
         item { PlaylistCoverCard(app, d) }
         item { SmartDownloadCard(app, d) }
         item { WidgetProCard(app) }
+        item { GesturePlayerCard(app, d) }
+        item { AlbumThemeCard(app, d) }
+        item { ListeningStatsCard(app) }
+        item { SmartQueueCard(app, d) }
+        item { BassBoostCard(app, d) }
+        item { GaplessCard(app, d) }
 
         item { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass ka rang aur tint tumhare haath mein — tint par cap hai taaki dock pill kabhi opaque na ho, background dhundhla dikhta rahega.") {
             val hues = listOf("Violet" to 0xFF8B5CF6, "Pink" to 0xFFDB2777, "Cyan" to 0xFF06B6D4, "Amber" to 0xFFF59E0B, "Green" to 0xFF10B981, "Blue" to 0xFF3B82F6, "Red" to 0xFFEF4444, "Teal" to 0xFF14B8A6, "Gold" to 0xFFD4A017)
