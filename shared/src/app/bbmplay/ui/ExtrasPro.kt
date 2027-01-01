@@ -41,7 +41,7 @@ import kotlin.random.Random
  * Live Lyrics Island yahan bhi nahi hai (owner excluded).
  */
 
-private fun tastePool(app: Bbm, d: LibraryData): List<Track> =
+internal fun tastePool(app: Bbm, d: LibraryData): List<Track> =
     (d.recent + d.liked + d.downloads.values.map { it.track } + (app.own ?: emptyList()) +
         d.playlists.flatMap { it.tracks }).distinctBy { it.id }.filter { !it.live }
 
