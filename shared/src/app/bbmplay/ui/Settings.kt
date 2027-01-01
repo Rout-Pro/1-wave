@@ -389,7 +389,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 val restored = runCatching { lastCategory.value?.requestFocus() == true }.getOrDefault(false)
                 if (!restored) runCatching { searchFocus.requestFocus() }
             }
-            AnimatedContent(here!!.id, Modifier.weight(1f).fillMaxHeight().onFocusChanged { inDetails = it.hasFocus }.focusGroup(), transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(160)) + slideInVertically(spring(1f, 600f)) { it / 40 }) togetherWith fadeOut(tween(60)) }, label = "subject") { id -> Detail(subjects.first { it.id == id }, Modifier.fillMaxSize()) }
+            AnimatedContent(here?.id ?: subjects.firstOrNull()?.id ?: "", Modifier.weight(1f).fillMaxHeight().onFocusChanged { inDetails = it.hasFocus }.focusGroup(), transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(160)) + slideInVertically(spring(1f, 600f)) { it / 40 }) togetherWith fadeOut(tween(60)) }, label = "subject") { id -> (subjects.firstOrNull { it.id == id } ?: subjects.firstOrNull())?.let { Detail(it, Modifier.fillMaxSize()) } }
         }
     }
     else {

@@ -19,6 +19,7 @@ import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
@@ -264,6 +265,24 @@ class Droid(private val c: Context) : Platform, CarOptions {
         }.getOrDefault(false)
         if (!sent) share(title, text)
     }
+    override fun shareImage(bitmap: androidx.compose.ui.graphics.ImageBitmap, title: String, text: String) {
+        val sent = runCatching {
+            val dir = File(c.cacheDir, "share").apply { mkdirs() }
+            val file = File(dir, "rbeat-cover.png")
+            file.outputStream().use { out -> bitmap.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out) }
+            val uri = FileProvider.getUriForFile(c, "${'$'}{c.packageName}.files", file)
+            val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, text)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            go(Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }.getOrDefault(false)
+        if (!sent) share(title, text)
+    }
+    override fun pinWidget(): Boolean = runCatching {
+        val m = android.appwidget.AppWidgetManager.getInstance(c)
+        m.isRequestPinAppWidgetSupported &&
+            m.requestPinAppWidget(android.content.ComponentName(c, Widget::class.java), null, null)
+    }.getOrDefault(false)
     override fun copy(text: String) { c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("R Beat", text)) }
     override fun pickText(done: (String) -> Unit) { activity?.open(done) }
     override fun saveText(name: String, text: String, done: (Boolean) -> Unit) { activity?.write(name, text, done) }

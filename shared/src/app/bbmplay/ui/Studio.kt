@@ -227,9 +227,9 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
 }
 
 /** The ready-made curves, each with its own drawing: what one does is seen before it is heard. */
-@Composable private fun Curves(s: SoundSettings, side: Dp, pick: (List<Float>) -> Unit) { val p = paint; val l = Presets.equaliser.entries.toList(); val at = l.indexOfFirst { it.value == s.sliders }; val st = rememberLazyListState(); val sh = RoundedCornerShape(22.dp)
+@Composable private fun Curves(s: SoundSettings, side: Dp, pick: (List<Float>) -> Unit) { val p = paint; val l = remember { Presets.equaliser.entries.toList() }; val at = l.indexOfFirst { it.value == s.sliders }; val st = rememberLazyListState(); val sh = RoundedCornerShape(22.dp)
     LaunchedEffect(at) { if (at >= 0 && st.layoutInfo.visibleItemsInfo.let { v -> v.isNotEmpty() && v.none { it.index == at && it.offset >= 0 && it.offset + it.size <= st.layoutInfo.viewportEndOffset } }) st.animateScrollToItem(at) }
-    LazyRow(Modifier.padding(vertical = 10.dp).focusGroup().grab(st, true), st, PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(9.dp)) { items(l.size) { i -> val on = i == at; val lit = animateFloatAsState(if (on) 1f else 0f, tween(220), label = "curve"); val v = l[i].value
+    LazyRow(Modifier.padding(vertical = 10.dp).focusGroup().grab(st, true), st, PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(9.dp)) { items(l.size, key = { l[it].key }, contentType = { "curve" }) { i -> val on = i == at; val lit = animateFloatAsState(if (on) 1f else 0f, tween(220), label = "curve"); val v = l[i].value
         Column(Modifier.width(104.dp).tap(sh, role = Role.RadioButton, label = l[i].key) { pick(v) }.semantics { selected = on }.pane(sh, lit.value).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Canvas(Modifier.fillMaxWidth().height(34.dp)) { val mid = size.height / 2; val k = mid / 7f
                 fun x(n: Int) = size.width * n / (v.size - 1)

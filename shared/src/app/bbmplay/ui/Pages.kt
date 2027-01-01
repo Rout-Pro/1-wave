@@ -118,10 +118,15 @@ private fun HomeFeed(regionKey: String) {
     val home = load("home:$market:${selected?.params}") { YtMusic.home(selected?.params) }; val chips = remember(market) { mutableStateListOf<Mood>() }
     val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember(home.state) { mutableStateOf(false) }
     (home.state.value as? Load.Done)?.v?.chips?.let { c -> LaunchedEffect(c) { if (chips.isEmpty()) chips += c } }
-    val lately = look(45, hist.size); val repeat = remember(lately) { lately.songs.filter { it.plays > 1 && it.id?.length == 11 }.take(12).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art) } }
+    val lately = look(45, hist.size); val repeat = remember(lately) { lately.songs.filter { it.plays > 1 && it.id?.length == 11 }.take(12).mapNotNull { x -> x.id?.let { Track(it, x.name, listOf(Ref(x.sub)), art = x.art) } } }
     val seed = remember(hist.size / 5) { hist.takeLast(40).filter { it.i.length == 11 }.groupBy { it.a }.maxByOrNull { it.value.size }?.value?.last() }
     // A page of songs one has not heard yet, near to all that one loves; made anew each morning, afternoon and evening.
     val rk = "$market ${hist.size / 12} ${d.liked.size / 6} ${LocalDate.now()} ${LocalTime.now().hour / 6} ${d.settings.learns}"; val roots by produceState(rooted[rk] ?: emptyList(), rk) { value = rooted[rk] ?: (if (d.settings.learns && hist.size + d.liked.size >= 6) withContext(Dispatchers.Default) { app.library.taste().seeds(3) } else emptyList()).also { rooted[rk] = it } }
+    val homeDone = (home.state.value as? Load.Done)?.v
+    val featuredAlbum = remember(homeDone) { homeDone?.shelves?.asSequence()?.flatMap { it.entries.asSequence() }?.filterIsInstance<Tile>()?.map { it.card }?.firstOrNull { it.kind == Kind.Album && it.art != null } }
+    val homeShelves = remember(homeDone, later.toList()) { homeDone?.let { it.shelves + later } }
+    val chipTitles = remember(chips.toList()) { chips.map { it.title } }
+    val topArtists = remember(lately) { lately.artists.take(12) }
     val country = regionKey.substringBefore(':')
     val local = Regions.firstOrNull { it.first == country }?.second ?: country
     val charts = if (selected == null) load("charts:$market") { YtMusic.charts() } else null
@@ -135,15 +140,12 @@ private fun HomeFeed(regionKey: String) {
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)); HomeUpdates() } } }
         item { ContinueCard() }
         if (mood == null) {
-            val artists = lately.artists.take(12)
-            if (artists.isNotEmpty()) item("top-artists") {
-                ShelfView(Shelf("Top artists", artists.map { Tile(Card(Kind.Artist, it.id.orEmpty(), it.name, art = it.art)) }),
+            if (topArtists.isNotEmpty()) item("top-artists") {
+                ShelfView(Shelf("Top artists", topArtists.map { Tile(Card(Kind.Artist, it.id.orEmpty(), it.name, art = it.art)) }),
                     tile = if (form == Form.Phone) 92.dp else 120.dp)
             }
             if (d.recent.isNotEmpty()) item("recent-artwork") { RecentCovers(d.recent) }
-            val album = (home.state.value as? Load.Done)?.v?.shelves?.asSequence()
-                ?.flatMap { it.entries.asSequence() }?.filterIsInstance<Tile>()?.map { it.card }
-                ?.firstOrNull { it.kind == Kind.Album && it.art != null }
+            val album = featuredAlbum
             if (album != null) item("featured-album") {
                 val shape = RoundedCornerShape(26.dp)
                 Column {
@@ -164,7 +166,7 @@ private fun HomeFeed(regionKey: String) {
             }
         }
         item { QuickGrid(d) }
-        if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
+        if (chips.isNotEmpty()) item { Chips(chipTitles, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
         if (mood == null) {
             val regional = (charts?.state?.value as? Load.Done)?.v?.shelves
             val chart = regional?.firstOrNull { shelf -> shelf.entries.any { it is Song } }
@@ -189,7 +191,7 @@ private fun HomeFeed(regionKey: String) {
         }
         when (val s = home.state.value) {
             Load.Busy -> item { Ghosts() }; is Load.Failed -> item { Sorry(s.why) { home.again() } }
-            is Load.Done -> { val l = s.v.shelves + later; items(l.size, key = { "shelf-$it-${l[it].title}" }, contentType = { "shelf" }) { ShelfView(l[it]) }; if (next != null) item { Busy() } }
+            is Load.Done -> { val l = homeShelves ?: s.v.shelves; items(l.size, key = { "shelf-$it-${l[it].title}" }, contentType = { "shelf" }) { ShelfView(l[it]) }; if (next != null) item { Busy() } }
         }
     }
     }
@@ -400,9 +402,9 @@ private fun ExploreFeed(market: String) {
         item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases_albums")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Radio", "50,000 stations", Icons.Rounded.Radio) to Page.RadioPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio)
             BoxWithConstraints(Modifier.padding(horizontal = side())) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { (q, to) -> val sh = RoundedCornerShape(24.dp)
                 Column(Modifier.weight(1f).height(if (LocalLow.current) 104.dp else 112.dp).tap(sh, grow = 1.03f) { app.nav.go(to) }.clip(sh).background(paint.panel.part(if (paint.dark) 0.72f else 0.92f)).border(1.dp, paint.line, sh).padding(15.dp)) { Lens(q.icon, 35.dp); Spacer(Modifier.weight(1f)); T(q.title, Type.item); T(q.sub, Type.small, color = paint.soft) } } } } } } }
-        (ch.state.value as? Load.Done)?.v?.shelves?.forEach { s -> item { ShelfView(s.copy(strap = s.strap ?: "CHARTS")) } }
+        (ch.state.value as? Load.Done)?.v?.shelves?.forEach { s -> item(key = "chart-${s.title}", contentType = "shelf") { ShelfView(s.copy(strap = s.strap ?: "CHARTS")) } }
         when (val s = ex.state.value) { Load.Busy -> item { Ghosts() }; is Load.Failed -> item { Sorry(s.why) { ex.again() } }; is Load.Done -> items(s.v.shelves.size, key = { "shelf-$it-${s.v.shelves[it].title}" }, contentType = { "shelf" }) { ShelfView(s.v.shelves[it]) } }
-        (moods.state.value as? Load.Done)?.v?.moods?.forEach { (name, l) -> item { Heading(name); Spacer(Modifier.height(6.dp)); MoodGrid(l) } }
+        (moods.state.value as? Load.Done)?.v?.moods?.forEach { (name, l) -> item(key = "mood-$name", contentType = "mood") { Heading(name); Spacer(Modifier.height(6.dp)); MoodGrid(l) } }
     }
 }
 /** A picture sign on its own colour, the same size everywhere. */
@@ -423,7 +425,7 @@ fun ListingPage(title: String, more: More) {
 }
 @Composable
 fun CardGrid(title: String, cards: List<Card>, head: (@Composable () -> Unit)? = null) = BoxWithConstraints { val sd = side(); val gap = 16.dp; val n = ((maxWidth - sd * 2 + gap) / (tile() + gap)).toInt().coerceAtLeast(2); val w = (maxWidth - sd * 2 - gap * (n - 1)) / n
-    Rows(contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(20.dp)) { item { PageTop(title); head?.invoke() }; items((cards.size + n - 1) / n) { r -> Row(Modifier.padding(horizontal = sd), horizontalArrangement = Arrangement.spacedBy(gap)) { for (i in r * n until minOf((r + 1) * n, cards.size)) TileView(cards[i], w) } } } }
+    Rows(contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(20.dp)) { item { PageTop(title); head?.invoke() }; items((cards.size + n - 1) / n, key = { "cards-$it-${cards.getOrNull(it * n)?.id}" }, contentType = { "card-row" }) { r -> Row(Modifier.padding(horizontal = sd), horizontalArrangement = Arrangement.spacedBy(gap)) { for (i in r * n until minOf((r + 1) * n, cards.size)) TileView(cards[i], w) } } } }
 
 @Composable
 fun EntryRow(e: Entry, all: List<Entry>, from: String = "Search", radio: Boolean = true, songs: List<Track> = all.filterIsInstance<Song>().map { it.track }) { val app = LocalApp.current
@@ -433,13 +435,13 @@ fun CardRow(c: Card, end: (@Composable () -> Unit)? = null) { val app = LocalApp
     Row(Modifier.fillMaxWidth().padding(horizontal = side() - 8.dp).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForCard(c)) }) { app.open(c) }.padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) { Art(c.art, Modifier.size(56.dp), sh, 200, icon(c.kind)); Spacer(Modifier.width(13.dp)); Column(Modifier.weight(1f)) { T(c.title, Type.item); T(c.subtitle.ifEmpty { c.kind.name }, Type.small, color = paint.soft) }; end?.invoke() ?: Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, paint.faint, Modifier.padding(end = 10.dp)) } }
 @Composable
 fun TopHit(e: Entry, onClick: () -> Unit) { val sh = RoundedCornerShape(26.dp); val p = paint; val c = (e as? Tile)?.card; val t = (e as? Song)?.track
-    Row(Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 6.dp).tap(sh, sink = 0.985f, onClick = onClick).clip(sh).background(p.panel.part(if (p.dark) 0.72f else 0.92f)).border(1.dp, p.line, sh).padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Art(c?.art ?: t?.art, Modifier.size(96.dp), if (c?.kind == Kind.Artist) CircleShape else RoundedCornerShape(18.dp), 400); Spacer(Modifier.width(18.dp)); Column(Modifier.weight(1f)) { T("TOP RESULT", Type.tag, color = p.accent); T(c?.title ?: t!!.title, Type.title.copy(fontSize = 25.sp, lineHeight = 29.sp), lines = 2); T(c?.subtitle?.ifEmpty { c.kind.name } ?: t!!.artist, Type.small, color = p.soft) }; if (t != null) Box(Modifier.size(50.dp).clip(CircleShape).background(p.text), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.PlayArrow, 30.dp, p.ground) } } }
+    Row(Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 6.dp).tap(sh, sink = 0.985f, onClick = onClick).clip(sh).background(p.panel.part(if (p.dark) 0.72f else 0.92f)).border(1.dp, p.line, sh).padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Art(c?.art ?: t?.art, Modifier.size(96.dp), if (c?.kind == Kind.Artist) CircleShape else RoundedCornerShape(18.dp), 400); Spacer(Modifier.width(18.dp)); Column(Modifier.weight(1f)) { T("TOP RESULT", Type.tag, color = p.accent); T(c?.title ?: t?.title.orEmpty(), Type.title.copy(fontSize = 25.sp, lineHeight = 29.sp), lines = 2); T(c?.subtitle?.ifEmpty { c.kind.name } ?: t?.artist.orEmpty(), Type.small, color = p.soft) }; if (t != null) Box(Modifier.size(50.dp).clip(CircleShape).background(p.text), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.PlayArrow, 30.dp, p.ground) } } }
 
 // ---- albums, playlists, concerts
 @Composable
 private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: String? = null, by: Ref? = null, own: String? = null, shelves: List<Shelf> = emptyList(), numbers: Boolean, state: Load<*>, again: () -> Unit, st: LazyListState = rememberLazyListState(), more: Boolean = false, picture: (@Composable (Dp) -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
     val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; val menu = LocalMenu.current; val art = c.art ?: tracks.firstOrNull()?.art; var find by remember { mutableStateOf("") }; var finding by remember { mutableStateOf(false) }; OnBack(finding) { finding = false; find = "" }; var full by remember { mutableStateOf(false) }
-    BoxWithConstraints { val wide = maxWidth > 700.dp; val shown = if (find.isBlank()) tracks else tracks.filter { it.title.contains(find, true) || it.artist.contains(find, true) }; val size = if (wide) 240.dp else (maxWidth * 0.58f).coerceAtMost(280.dp)
+    BoxWithConstraints { val wide = maxWidth > 700.dp; val shown = remember(tracks, find) { if (find.isBlank()) tracks else tracks.filter { it.title.contains(find, true) || it.artist.contains(find, true) } }; val size = if (wide) 240.dp else (maxWidth * 0.58f).coerceAtMost(280.dp)
         Rows(Modifier.fillMaxSize(), st, pads()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 4.dp)) { if (LocalForm.current != Form.Tv) RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = p.high.part(0.8f)) { app.nav.back() }; Spacer(Modifier.weight(1f)); if (tracks.size > 8 && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.Search, "Find in this list", 44.dp, 22.dp, fill = p.high.part(0.8f)) { finding = !finding; find = "" } }
@@ -542,7 +544,7 @@ fun RadioView() {
 fun ConcertsView() { var q by rememberSaveable { mutableStateOf("") }; var ask by remember { mutableStateOf(q) }; LaunchedEffect(q) { delay(500); ask = q.trim() }
     if (ask.length > 2) { val l = load("concerts:$ask") { Concerts.search(ask) }; val s = l.state.value; if (s is Load.Done && s.v.isNotEmpty()) { CardGrid("Lossless concerts", s.v.map { (it as Tile).card }) { ConcertField(q) { q = it } }; return }; Column(Modifier.padding(pads())) { PageTop("Lossless concerts"); ConcertField(q) { q = it }; when (s) { is Load.Failed -> Sorry(s.why) { l.again() }; is Load.Done -> Sorry("No concerts found. Bands decide themselves whether their shows may be shared", Icons.Rounded.Stadium, null); else -> Busy() } }; return }
     val all = Concerts.Pick.entries.map { p -> load("concerts:${p.name}") { Concerts.shelf(p) } }
-    Rows(contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) { item { PageTop("Lossless concerts"); T("Whole shows in FLAC, many in 24-bit, shared with the bands' blessing. Every detail of the recording arrives.", Type.body, Modifier.padding(horizontal = side(), vertical = 4.dp).widthIn(max = 700.dp), paint.soft, 4); ConcertField(q) { q = it } }; items(all.size) { i -> when (val s = all[i].state.value) { is Load.Done -> ShelfView(s.v); is Load.Failed -> if (i == 0) Sorry(s.why) { all.forEach { it.again() } }; else -> if (i == 0) Ghosts() } } } }
+    Rows(contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) { item { PageTop("Lossless concerts"); T("Whole shows in FLAC, many in 24-bit, shared with the bands' blessing. Every detail of the recording arrives.", Type.body, Modifier.padding(horizontal = side(), vertical = 4.dp).widthIn(max = 700.dp), paint.soft, 4); ConcertField(q) { q = it } }; items(all.size, key = { "concert-$it" }, contentType = { "shelf" }) { i -> when (val s = all[i].state.value) { is Load.Done -> ShelfView(s.v); is Load.Failed -> if (i == 0) Sorry(s.why) { all.forEach { it.again() } }; else -> if (i == 0) Ghosts() } } } }
 @Composable private fun ConcertField(q: String, f: (String) -> Unit) = Field(q, "Band, place or year", Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 8.dp), onChange = f)
 
 // ---- library
@@ -629,7 +631,7 @@ private fun QueuedSongs() {
             if (songs.isNotEmpty()) Pill("Play in order", Icons.Rounded.PlayArrow, filled = true,
                 modifier = Modifier.padding(horizontal = side(), vertical = 8.dp)) { app.player.playQueued() }
         }
-        items(songs.size) { i ->
+        items(songs.size, key = { "queued-$it-${songs[it].id}" }, contentType = { "song" }) { i ->
             SongRow(songs[i], trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (i > 0) RoundB(Icons.Rounded.KeyboardArrowUp, "Move up", 44.dp, 20.dp) { move(i, i - 1) }
@@ -655,7 +657,7 @@ fun LookBack() { val app = LocalApp.current; val h by app.library.history.collec
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 15.dp)) { listOf("${l.plays}" to "Songs", "${l.artists.size}" to "Artists", "${l.fresh}" to "New to you", "${l.streak}" to if (l.streak == 1) "Day" else "Days in a row").forEachIndexed { i, (n, t) -> if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(p.line)); Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Rolling(n, Type.head.copy(fontSize = 19.sp), p.text); T(t, Type.small, color = p.faint) } } } } }
             item { Heading("When you listen"); val top = (l.hours.maxOrNull() ?: 1).coerceAtLeast(1); Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 8.dp).height(110.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) { l.hours.forEachIndexed { i, s -> Column(Modifier.weight(1f).semantics(true) { contentDescription = "$i o'clock: ${s / 60} minutes" }, horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.fillMaxWidth().height((4 + 82f * s / top).dp).clip(RoundedCornerShape(5.dp)).background(if (s == top) p.accent else p.accent.copy(0.38f))); T(if (i % 6 == 0) "$i" else "", Type.tag, color = p.faint) } } } }
             item { ShelfView(Shelf("Your artists", l.artists.take(15).map { Tile(Card(Kind.Artist, it.id.orEmpty(), it.name, "${it.seconds / 60} min", it.art)) })) }
-            item { Heading("Your songs") }; val songs = l.songs.take(50).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art, source = if (x.id.length == 11) Source.YouTube else if ("archive.org" in x.id) Source.Archive else Source.File) }; items(songs.size, key = { "song-$it-${songs[it].id}" }, contentType = { "song" }) { i -> SongRow(songs[i], number = i + 1, sub = "${songs[i].artist} • ${l.songs[i].plays} times") { app.player.play(songs, i, "Your songs") } } } } }
+            item { Heading("Your songs") }; val songs = l.songs.take(50).mapNotNull { x -> x.id?.let { id -> Track(id, x.name, listOf(Ref(x.sub)), art = x.art, source = if (id.length == 11) Source.YouTube else if ("archive.org" in id) Source.Archive else Source.File) to x.plays } }; items(songs.size, key = { "song-$it-${songs[it].first.id}" }, contentType = { "song" }) { i -> SongRow(songs[i].first, number = i + 1, sub = "${songs[i].first.artist} • ${songs[i].second} times") { app.player.play(songs.map { it.first }, i, "Your songs") } } } } }
 
 // ---- bringing playlists
 private fun exportMenu(app: Bbm, name: String, songs: List<Track>): Menu.Quick {
@@ -825,14 +827,14 @@ fun ImportView(link: String) {
                 }
             }
         }
-        items(choices.size) { i ->
+        items(choices.size, key = { "choice-$it-${choices[it].name}" }, contentType = { "choice" }) { i ->
             val choice = choices[i]
             Box(Modifier.padding(horizontal = side(), vertical = 4.dp)) {
                 Pill(choice.name + " · " + choice.wanted.size, Icons.AutoMirrored.Rounded.QueueMusic) { go("", choice) }
             }
         }
-        items(missed.size) { i -> T("Missing · " + missed[i].title + "  " + missed[i].artist, Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), color = p.soft) }
-        items(tracks.size) { i -> T((i+1).toString() + "   " + tracks[i].title + " · " + tracks[i].artist, Type.body, Modifier.padding(horizontal = side(), vertical = 8.dp), lines = 2) }
+        items(missed.size, key = { "missed-$it" }, contentType = { "missed" }) { i -> T("Missing · " + missed[i].title + "  " + missed[i].artist, Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), color = p.soft) }
+        items(tracks.size, key = { "track-$it-${tracks[it].title}" }, contentType = { "track" }) { i -> T((i+1).toString() + "   " + tracks[i].title + " · " + tracks[i].artist, Type.body, Modifier.padding(horizontal = side(), vertical = 8.dp), lines = 2) }
     }
 }
 
@@ -841,7 +843,7 @@ val Accents = listOf(null, 0xFFFF7A45, 0xFFFF4D6D, 0xFFE0368C, 0xFFA855F7, 0xFF5
 internal val Regions = listOf("IN" to "India", "US" to "United States", "GB" to "United Kingdom", "CA" to "Canada", "AU" to "Australia", "AE" to "United Arab Emirates", "PK" to "Pakistan", "BD" to "Bangladesh", "NP" to "Nepal", "DE" to "Germany", "FR" to "France", "ES" to "Spain", "IT" to "Italy", "NL" to "Netherlands", "SE" to "Sweden", "BR" to "Brazil", "MX" to "Mexico", "JP" to "Japan", "KR" to "South Korea", "ID" to "Indonesia", "TR" to "Turkey", "ZA" to "South Africa", "NG" to "Nigeria", "EG" to "Egypt", "SA" to "Saudi Arabia", "SG" to "Singapore", "PH" to "Philippines", "PL" to "Poland", "PT" to "Portugal")
 internal val Looks = listOf("System", "Dark", "Black", "Light")
 internal fun round20(v: Float) = (v * 20).roundToInt() / 20f
-@Composable fun LicencesView() { val app = LocalApp.current; val t = remember { app.platform.licences().split("\n\n") }; Rows(contentPadding = pads()) { item { PageTop("Open-source licences") }; items(t.size) { Box(Modifier.focusable()) { T(t[it], Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), paint.soft, 1000) } } } }
+@Composable fun LicencesView() { val app = LocalApp.current; val t = remember { app.platform.licences().split("\n\n") }; Rows(contentPadding = pads()) { item { PageTop("Open-source licences") }; items(t.size, key = { "licence-$it" }, contentType = { "licence" }) { Box(Modifier.focusable()) { T(t[it], Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), paint.soft, 1000) } } } }
 
 internal data class FolderContents(val children: List<Pair<String, List<Track>>>, val direct: List<Track>, val all: List<Track>)
 
@@ -910,7 +912,7 @@ private fun FolderBrowser(library: List<Track>, exit: () -> Unit) {
         if (current == null) item { Busy() }
         else if (current.all.isEmpty()) item { T("No music found here", Type.body, Modifier.padding(side()), p.soft) }
         else if (!recursive) {
-            items(current.children.size) { index ->
+            items(current.children.size, key = { "folder-${current.children[it].first}" }, contentType = { "folder" }) { index ->
                 val (name, songs) = current.children[index]
                 val shape = RoundedCornerShape(22.dp)
                 Row(Modifier.padding(horizontal = side(), vertical = 6.dp).fillMaxWidth().raisedCard(shape)

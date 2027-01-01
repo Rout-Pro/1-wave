@@ -24,7 +24,7 @@ import kotlin.math.*
 internal abstract class Reel { /** The share of everything that is in sight. */ abstract val view: Float; abstract val at: Float; abstract val moving: Boolean; abstract suspend fun to(f: Float) }
 
 /** A list knows only the rows in sight. The heights of those it has shown are remembered, the others are taken as their mean. */
-private class Rowed(val st: LazyListState, val turned: Boolean) : Reel() { private val known = HashMap<Int, Int>(); private var sum = 0L; private var count = -1
+private class Rowed(val st: LazyListState, val turned: Boolean) : Reel() { private val known = HashMap<Int, Int>(); private var sum = 0L; private var count = -1; private var atKey = Long.MIN_VALUE; private var atCache = 0f; private var atCount = -1; private var atSum = -1L
     private var previous: LazyListLayoutInfo? = null
     private fun learn(): LazyListLayoutInfo { val i = st.layoutInfo
         if (i === previous) return i
@@ -33,7 +33,7 @@ private class Rowed(val st: LazyListState, val turned: Boolean) : Reel() { priva
     private fun all(i: LazyListLayoutInfo) = sum + (i.totalItemsCount - known.size) * mean() + i.beforeContentPadding + i.afterContentPadding
     private fun room(i: LazyListLayoutInfo) = (i.viewportEndOffset - i.viewportStartOffset).toFloat()
     override val view get() = learn().let { i -> if (i.visibleItemsInfo.isEmpty() || !st.canScrollForward && !st.canScrollBackward) 1f else (room(i) / all(i)).coerceIn(0.02f, 1f) }
-    override val at: Float get() { val i = learn(); val v = i.visibleItemsInfo.firstOrNull() ?: return 0f; val f = if (!st.canScrollForward) 1f else if (!st.canScrollBackward) 0f else { var above = 0f; val m = mean(); if (v.index <= 600) for (k in 0 until v.index) above += known[k] ?: m.toInt() else above = v.index * m; ((above - v.offset) / (all(i) - room(i)).coerceAtLeast(1f)).coerceIn(0f, 1f) }; return if (turned) 1 - f else f }
+    override val at: Float get() { val i = learn(); val v = i.visibleItemsInfo.firstOrNull() ?: return 0f; val key = (v.index.toLong() shl 32) or (v.offset.toLong() and 0xFFFFFFFFL) or ((if (st.canScrollForward) 2L else 0L) or (if (st.canScrollBackward) 1L else 0L)) shl 62; if (key == atKey && count == atCount && sum == atSum) return atCache; val f = if (!st.canScrollForward) 1f else if (!st.canScrollBackward) 0f else { var above = 0f; val m = mean(); if (v.index <= 600) for (k in 0 until v.index) above += known[k] ?: m.toInt() else above = v.index * m; ((above - v.offset) / (all(i) - room(i)).coerceAtLeast(1f)).coerceIn(0f, 1f) }; val out = if (turned) 1 - f else f; atKey = key; atCache = out; atCount = count; atSum = sum; return out }
     override val moving get() = st.isScrollInProgress
     override suspend fun to(f: Float) { val i = learn(); val m = mean(); var px = (if (turned) 1 - f else f) * (all(i) - room(i)); val n = i.totalItemsCount; if (n == 0) return; var k = 0; if (n <= 600) while (k < n - 1) { val h = known[k]?.toFloat() ?: m; if (px < h) break; px -= h; k++ } else { k = (px / m).toInt().coerceIn(0, n - 1); px -= k * m }; st.scrollToItem(k, px.toInt().coerceAtLeast(0)) } }
 private class Poured(val st: ScrollState) : Reel() { override val view get() = if (st.maxValue in 1 until Int.MAX_VALUE) st.viewportSize / (st.maxValue + st.viewportSize).toFloat() else 1f; override val at get() = if (st.maxValue > 0) st.value.toFloat() / st.maxValue else 0f; override val moving get() = st.isScrollInProgress; override suspend fun to(f: Float) { st.scrollTo((f * st.maxValue).roundToInt()) } }

@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  * nothing here is a dummy switch, and every card says its honest limit on its face.
  * Live Lyrics Island is deliberately NOT here (owner excluded it).
  */
-private val MoodWords = listOf(
+internal val MoodWords = listOf(
     "Party" to listOf("party", "dance", "dj", "remix", "club", "beat", "bass", "dhol", "bhangra", "nach", "disco", "edm"),
     "Romantic" to listOf("love", "ishq", "pyaar", "pyar", "dil", "romantic", "mohabbat", "sanam", "tere", "meri", "jaan", "heart"),
     "Chill" to listOf("chill", "lofi", "lo-fi", "slow", "acoustic", "unplugged", "calm", "relax", "soft", "piano"),
@@ -37,7 +37,7 @@ private val MoodWords = listOf(
     "Focus" to listOf("focus", "study", "instrumental", "piano", "flute", "meditation", "ambient", "classical", "raga"),
 )
 
-private fun moodScore(t: Track, mood: Int, plays: Map<String, Int>, likedIds: Set<String>): Int {
+internal fun moodScore(t: Track, mood: Int, plays: Map<String, Int>, likedIds: Set<String>): Int {
     val hay = (t.title + " " + t.artist).lowercase()
     val hits = MoodWords[mood].second.count { hay.contains(it) }
     return hits * 12 + (plays[t.id] ?: 0) * 2 + if (t.id in likedIds) 5 else 0
@@ -136,7 +136,17 @@ fun ExtrasView() {
         item { ExtraCard(Icons.Rounded.GraphicEq, "Smart Crossfade Pro", "Beat-match mode engine mein tight fade + tez curve use karta hai — asli beat grid analysis nahi, approximate hai.") {
             Knob("Crossfade", if (s.crossfade == 0) "Off" else "${s.crossfade} seconds", s.crossfade.toFloat(), 0f..12f, step = 1f) { v -> set { it.copy(crossfade = v.roundToInt()) } }
             Choice("Transition", listOf("Smooth", "Beat-match (approximate)"), s.crossMode) { i -> set { it.copy(crossMode = i, crossfade = if (i == 1) 4 else if (it.crossfade == 0) 6 else it.crossfade) } }
-            T(if (s.crossMode == 1) "Beat-match on: fade 2–5 second ke andar tight rahega, curve tez hogi taaki beat na toote." else "Smooth on: lamba barabar fade, chill gaano ke liye best.", Type.small, color = p.soft, lines = 2)
+            var preset by remember { mutableStateOf(-1) }
+            Choice("Crossfade preset", listOf("DJ tight (beat-match)", "Radio smooth", "Chill long", "Album gapless (off)"), preset) { i ->
+                preset = i
+                set { when (i) {
+                    0 -> it.copy(crossMode = 1, crossfade = 3)
+                    1 -> it.copy(crossMode = 0, crossfade = 6)
+                    2 -> it.copy(crossMode = 0, crossfade = 10)
+                    else -> it.copy(crossMode = 0, crossfade = 0)
+                } }
+            }
+            T(if (s.crossMode == 1) "Beat-match on: fade 2–5 second ke andar tight rahega, curve tez hogi taaki beat na toote." else if (s.crossfade == 0) "Crossfade off: album ke gaane bina gap ke, jaise record hue the." else "Smooth on: lamba barabar fade, chill gaano ke liye best.", Type.small, color = p.soft, lines = 2)
         } }
 
         item { ExtraCard(Icons.Rounded.DownloadForOffline, "Offline AI Playlist", "Bina internet: downloads + device songs, mood keyword + plays ranking. Khali ho to khali hi bolega, fake nahi.") {
@@ -214,16 +224,27 @@ fun ExtrasView() {
                 Knob(name, "", mix[i]) { v -> preset = 0; apply(mix.mapIndexed { j, x -> if (j == i) v else x }) }
             }
             var timer by remember { mutableStateOf(0) }
+            var fade by remember { mutableStateOf(1) }
             var sleepJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+            Choice("Fade-out length", listOf("10 second", "20 second", "45 second", "90 second"), fade) { i ->
+                fade = i
+                val mins = listOf(0, 15, 30, 45, 60, 90)[timer]
+                if (mins > 0) app.player.sleep(mins, listOf(10, 20, 45, 90)[i])
+            }
             Choice("Sleep timer", listOf("Off", "15 min", "30 min", "45 min", "60 min", "90 min"), timer) { i ->
                 timer = i; val mins = listOf(0, 15, 30, 45, 60, 90)[i]
                 sleepJob?.cancel(); sleepJob = null
                 if (mins > 0) {
-                    app.player.sleep(mins)
+                    app.player.sleep(mins, listOf(10, 20, 45, 90)[fade])
                     sleepJob = app.scope.launch { delay(mins * 60_000L); app.platform.sleepSounds(0f, 0f, 0f, 0f); mix = listOf(0f, 0f, 0f, 0f) }
                     app.say("Sleep timer: $mins minute, phir sab band")
                 } else app.player.sleep(null)
             }
+            Spacer(Modifier.height(8.dp))
+            Pill("Is gaane ke baad band karo", Icons.Rounded.Bedtime, big = true, modifier = Modifier.fillMaxWidth()) {
+                app.player.sleepAfterSong(); app.say("Gaana khatam hote hi music band ho jayega")
+            }
+            Spacer(Modifier.height(8.dp))
             Pill("Sab sleep sounds band", big = false) { sleepJob?.cancel(); sleepJob = null; timer = 0; preset = 0; app.player.sleep(null); apply(listOf(0f, 0f, 0f, 0f)) }
         } }
 
@@ -280,6 +301,13 @@ fun ExtrasView() {
             }
         } }
 
+        item { SmartShuffleCard(app, d) }
+        item { KaraokeCard(app) }
+        item { VisualizerCard(app) }
+        item { PlaylistCoverCard(app, d) }
+        item { SmartDownloadCard(app, d) }
+        item { WidgetProCard(app) }
+
         item { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass ka rang aur tint tumhare haath mein — tint par cap hai taaki dock pill kabhi opaque na ho, background dhundhla dikhta rahega.") {
             val hues = listOf("Violet" to 0xFF8B5CF6, "Pink" to 0xFFDB2777, "Cyan" to 0xFF06B6D4, "Amber" to 0xFFF59E0B, "Green" to 0xFF10B981, "Blue" to 0xFF3B82F6, "Red" to 0xFFEF4444, "Teal" to 0xFF14B8A6, "Gold" to 0xFFD4A017)
             hues.chunked(5).forEach { row ->
@@ -300,7 +328,7 @@ fun ExtrasView() {
 }
 
 @Composable
-private fun ExtraCard(icon: ImageVector, title: String, limit: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun ExtraCard(icon: ImageVector, title: String, limit: String, content: @Composable ColumnScope.() -> Unit) {
     val p = paint; val sh = RoundedCornerShape(28.dp)
     Column(Modifier.padding(horizontal = side()).fillMaxWidth().pane(sh).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

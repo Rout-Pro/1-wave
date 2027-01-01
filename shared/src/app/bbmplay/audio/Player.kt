@@ -238,12 +238,13 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     }
 
     // ---- sleep
-    fun sleep(minutes: Int?) {
+    fun sleep(minutes: Int?, fadeSeconds: Int = 20) {
         sleeping?.cancel(); engine.volume(library.data.value.settings.volume)
         _state.update { it.copy(sleepAt = minutes?.let { m -> System.currentTimeMillis() + m * 60_000L }, sleepAfterSong = false) }
         if (minutes != null) sleeping = scope.launch {
-            delay((minutes * 60_000L - 20_000).coerceAtLeast(0)); fun v() = library.data.value.settings.volume
-            for (i in 20 downTo 1) { engine.volume(v() * i / 20f); delay(1000) }
+            val fade = fadeSeconds.coerceIn(1, 180).coerceAtMost((minutes * 60 - 1).coerceAtLeast(1))
+            delay((minutes * 60_000L - fade * 1000L).coerceAtLeast(0)); fun v() = library.data.value.settings.volume
+            for (i in fade downTo 1) { engine.volume(v() * i / fade.toFloat()); delay(1000) }
             pause(); engine.volume(v()); _state.update { it.copy(sleepAt = null) }
         }
     }

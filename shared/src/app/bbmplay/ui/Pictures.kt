@@ -20,7 +20,8 @@ import java.io.File
 
 /** Where covers are held. On the disk they stay after a restart, so that a page is there at once; in memory they have a fixed place that they never outgrow. [memory] in bytes, or a share that suits the device. */
 fun pictures(p: Platform, memory: Long?) = SingletonImageLoader.setSafe { c -> ImageLoader.Builder(c).components { add(Covers(p)) }
-    .memoryCache { MemoryCache.Builder().apply { if (memory != null) maxSizeBytes(memory) else if (p.weak) maxSizeBytes(24L shl 20) else maxSizePercent(c, 0.28) }.build() }
+    .memoryCache { MemoryCache.Builder().apply { if (memory != null) maxSizeBytes(memory) else if (p.weak) maxSizeBytes(24L shl 20) else maxSizePercent(c, 0.28); if (!p.weak) { strongReferencesEnabled(true); weakReferencesEnabled(true) } }.build() }
+    .crossfade(true)
     .allowHardware(true).diskCache { DiskCache.Builder().directory(File(p.cache, "covers").toOkioPath()).maxSizeBytes((if (p.weak) 256L else 768L) shl 20).build() }.build() }
 /** Every cover comes in the size it is really shown at, on a watch-sized window as on an 8K screen, and the best one there is of it. What cannot be reached is replaced by the next best, and without a network by any copy that lies on the disk. */
 class Covers(private val p: Platform) : Interceptor {
@@ -49,7 +50,8 @@ class Covers(private val p: Platform) : Interceptor {
         fun step(px: Int) = Steps.firstOrNull { it * 1.02f >= px } ?: Steps.last()
         /** What the server has not got. */ private val gone = java.util.concurrent.ConcurrentHashMap<String, Long>()
         private val held = java.util.concurrent.ConcurrentHashMap<String, String>(); private val barred = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-        /** One name for a picture in all its sizes. */ private fun name(url: String) = url.replace(Regex("=[wsh]\\d+[^/]*$"), "").substringBefore('?').let { if ("/rest/getCoverArt" in it) url.replace(Regex("&size=\\d+"), "") else it }
+        private val SizeTail = Regex("=[wsh]\\d+[^/]*$"); private val SizeArg = Regex("&size=\\d+")
+        /** One name for a picture in all its sizes. */ private fun name(url: String) = url.replace(SizeTail, "").substringBefore('?').let { if ("/rest/getCoverArt" in it) url.replace(SizeArg, "") else it }
         /** The copy that is already in memory: it stands there until the one that fits has come. */ fun held(url: String?) = url?.let { held[name(it)] }
         fun barred(url: String?) = url != null && barred[name(url)] == true } }
 /** Covers that nobody looks at leave the memory. */

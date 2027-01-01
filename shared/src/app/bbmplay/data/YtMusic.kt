@@ -151,15 +151,16 @@ object YtMusic {
     /** The largest picture on offer; Google's own are asked for at a size that stays sharp. */
     fun art(e: JsonElement?, size: Int = 544): String? = (e.first("thumbnails").list.lastOrNull()["url"].str)?.let { sized(it, size) }
     fun sized(url: String, size: Int): String = when {
-        "googleusercontent.com" in url || "ggpht.com" in url -> url.replace(Regex("=[wsh]\\d+.*$"), "") + "=w$size-h$size-l${if (size < 800) 90 else 95}-rj"
+        "googleusercontent.com" in url || "ggpht.com" in url -> url.replace(SizeTailRe, "") + "=w$size-h$size-l${if (size < 800) 90 else 95}-rj"
         "i.ytimg.com" in url -> url.substringBefore('?')
         else -> if (url.startsWith("//")) "https:$url" else url
     }
+    private val SizeTailRe = Regex("=[wsh]\\d+.*$"); private val SizeArgRe = Regex("size=\\d+"); private val FlatRe = Regex("\\(.*?\\)|\\[.*?]|feat\\.?.*$|- .*$")
     private val clip = Regex("i\\.ytimg\\.com/vi(?:_webp)?/([\\w-]{11})/")
     /** Where a picture can be had at this size, the best first. A video's own is asked for in its wide form: the older one is small and has black bars. */
     fun ways(url: String, size: Int): List<String> { clip.find(url)?.groupValues?.get(1)?.let { id -> val at = "https://i.ytimg.com/vi/$id/"; return ((if (size <= 180) listOf("mqdefault") else if (size <= 720) listOf("hq720", "sddefault") else listOf("maxresdefault", "hq720", "sddefault")).map { "$at$it.jpg" } + sized(url, size) + "${at}hqdefault.jpg").distinct() }
         if ("archive.org/services/img/" in url && "/full/" !in url) return if (size <= 180) listOf(url) else listOf("$url/full/pct:${if (size <= 544) 300 else 600}/0/default.jpg", url)
-        if ("/rest/getCoverArt.view" in url) return listOf(url.replace(Regex("size=\\d+"), "size=$size")); return listOf(sized(url, size)) }
+        if ("/rest/getCoverArt.view" in url) return listOf(url.replace(SizeArgRe, "size=$size")); return listOf(sized(url, size)) }
     /** Whether a picture is one that may have black bars above and below. */ fun square(url: String) = clip.containsMatchIn(url) && ("/hqdefault" in url || "/sddefault" in url || "/0.jpg" in url)
     private fun page(e: JsonElement?) = e.first("pageType").str.orEmpty()
     private fun kind(page: String): Kind? = when (page) {
@@ -250,7 +251,7 @@ object YtMusic {
         return Results(null, entries(c["contents"]), token(c))
     }
 
-    private fun flat(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]|feat\\.?.*$|- .*$"), "").filter { it.isLetterOrDigit() }
+    private fun flat(s: String) = s.lowercase().replace(FlatRe, "").filter { it.isLetterOrDigit() }
     /** The official song behind a file that lacks its cover or its names. Only when title, singer and length all agree: no cover is better than a wrong one. */
     suspend fun sure(t: Track): Track? { val x = flat(t.title); if (x.length < 2 || t.seconds < 20) return null; val a = flat(t.artists.firstOrNull()?.name.orEmpty()); val f = match(t.title, t.artist, t.seconds) ?: return null; val b = flat(f.artist); val off = kotlin.math.abs(f.seconds - t.seconds)
         return f.takeIf { flat(it.title) == x && if (a.isEmpty()) off <= 1 && x.length > 6 else off <= 3 && b.isNotEmpty() && (a in b || b in a) } }

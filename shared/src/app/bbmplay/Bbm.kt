@@ -46,6 +46,10 @@ interface Platform {
     suspend fun allowAudio(): Boolean = true
     fun open(url: String)
     fun share(title: String, text: String)
+    /** Shares a picture made in the app; platforms without it share the words. */
+    fun shareImage(bitmap: androidx.compose.ui.graphics.ImageBitmap, title: String, text: String) = share(title, text)
+    /** Asks the launcher to pin the home-screen widget; false where it cannot. */
+    fun pinWidget(): Boolean = false
     /** The developer's Instagram QR card, where the platform bundles it. */
     fun qrImage(): androidx.compose.ui.graphics.ImageBitmap? = null
     /** Shares the QR picture itself with its link; falls back to sharing the link. */

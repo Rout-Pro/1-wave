@@ -69,14 +69,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp out/RBeat-arm64.apk out/RBeat-v2.8.0-arm64.apk
-          gh release view v2.8.0 >/dev/null 2>&1 || gh release create v2.8.0 --title "R Beat v2.8.0" --notes "- R Beat v2.8.0 (versionCode 224), package app.bbmplay.player
+          cp out/RBeat-arm64.apk out/RBeat-v2.8.1-arm64.apk
+          gh release view v2.8.1 >/dev/null 2>&1 || gh release create v2.8.1 --title "R Beat v2.8.1" --notes "- R Beat v2.8.1 (versionCode 225), package app.bbmplay.player
           - Developed by Gyan. GPL-3.0 licence and credit notices kept in Open-source licences.
-          - Dock pill R2 Music ke exact numbers par: rail 64dp padding 4dp lens 56dp, rail frost 12dp tint .32/.30 saturation 1.1, lens blur 1.5dp tint .012/.018, drag par uniform inflate 1.143, background bend/magnify, chromatic sirf drag par, bubble highlight rim exact, springs lift .90/520 settle .92/680. Pill andar background dhundhla, opaque nahi.
-          - Performance: animation state draw/layer phase me, ek hi page backdrop renderer, list keys/contentType recycling, chromatic sirf drag ke time.
-          - Baaki sab rakha: offline device songs auto Home, Extras sirf Settings > R Beat Extras, Room header Groups icon se (live sync server NOT CONFIGURED, chat local), About Instagram @r2xgyan QR, update popup Update Now/Later.
+          - UI heavy smooth + ultra polish: list keys/contentType har jagah, sort/filter/group remember mein, cover regex cache, image crossfade + strong memory cache, scroll thumb cache, search caret draw-phase. Glass/dock pill lens/header/mini-player/player files hash-untouched.
+          - Naye Extras Pro features: Smart Shuffle Pro (taste/fresh/artist-spread), Lyrics Karaoke (synced line + progress), Visualizer Pro (asli FFT bars/wave/ring), Playlist Cover Studio (phone par generative cover + image share), Offline Smart Download, Widget Pro (prev/play/next/like + pin), Crossfade presets (DJ tight/Radio/Chill/Album gapless), Sleep Timer Fade length (10/20/45/90s) + gaane ke baad band.
+          - Honest limits: beat-match approximate (beat grid analysis nahi), cover cloud AI nahi phone par banta hai aur playlist ke andar set nahi hota, karaoke synced lyrics par hi, smart shuffle phone par taste hisaab hai.
+          - Crash guards: null-id songs, TopHit, Settings subject, widget draw. Home clean, Extras Settings mein, About Instagram @r2xgyan QR rakha.
           - Live Lyrics Island bilkul nahi add kiya (owner excluded)."
-          gh release upload v2.8.0 out/RBeat-v2.8.0-arm64.apk --clobber
+          gh release upload v2.8.1 out/RBeat-v2.8.1-arm64.apk --clobber
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
