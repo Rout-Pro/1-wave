@@ -1,8 +1,6 @@
 package app.bbmplay.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -155,7 +153,7 @@ internal fun KaraokeCard(app: Bbm) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Pill(if (st.playing) "Pause" else "Play", if (st.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             filled = true, big = true, modifier = Modifier.weight(1f)) { app.player.toggle() }
-                        Pill("Line dobara", Icons.Rounded.Replay, big = true, modifier = Modifier.weight(1f)) {
+                        Pill("Line dobara", Icons.Rounded.RestartAlt, big = true, modifier = Modifier.weight(1f)) {
                             line?.let { app.player.seek(it.start.coerceAtLeast(0)); app.player.resume() }
                         }
                     }
@@ -297,7 +295,7 @@ internal fun PlaylistCoverCard(app: Bbm, d: LibraryData) {
     var chosen by remember { mutableStateOf(0) }
     var style by remember { mutableStateOf(0) }
     var roll by remember { mutableStateOf(0) }
-    ExtraCard(Icons.Rounded.Image, "Playlist Cover Studio",
+    ExtraCard(Icons.Rounded.Album, "Playlist Cover Studio",
         "Cover phone par banta hai (generative art, cloud AI nahi) — naam aur gaano se rang/shape. Image share ho jati hai; playlist ke andar cover set karna abhi model mein nahi hai, honest.") {
         if (d.playlists.isEmpty()) {
             T("Pehle ek playlist banao, phir uska cover yahan banega.", Type.small, color = p.soft, lines = 2)
@@ -367,12 +365,12 @@ internal fun SmartDownloadCard(app: Bbm, d: LibraryData) {
 @Composable
 internal fun WidgetProCard(app: Bbm) {
     val p = paint
-    ExtraCard(Icons.Rounded.Widgets, "Widget Pro",
+    ExtraCard(Icons.Rounded.PictureInPictureAlt, "Widget Pro",
         "Home screen widget: cover, gaana, artist, prev/play/next aur like — app khole bina. Launcher pin support na kare to manually add karna padega.") {
         T("Widget par like dabane se gaana liked mein jata hai, cover tap karne se R Beat khulta hai. Gaana badle to widget khud update hota hai.",
             Type.small, color = p.soft, lines = 3)
         Spacer(Modifier.height(10.dp))
-        Pill("Home screen par widget lagao", Icons.Rounded.Widgets, filled = true, big = true,
+        Pill("Home screen par widget lagao", Icons.Rounded.PictureInPictureAlt, filled = true, big = true,
             modifier = Modifier.fillMaxWidth()) {
             if (app.platform.pinWidget()) app.say("Launcher se widget confirm karo")
             else app.say("Launcher pin nahi deta — home screen long-press karke R Beat widget add karo")
