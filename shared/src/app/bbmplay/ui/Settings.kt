@@ -63,7 +63,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Sound" -> "Volume, quality and Studio"
         "Car" -> "Android Auto and playback"
         "Music" -> "Region, discovery and servers"
-        "Room" -> "Listen Together, dost ke saath"
+        "Room" -> "Listen Together with a friend"
         "Extras" -> "Pro Studio, 3D, DJ, glass, sleep, wrapped"
         "Network" -> "DNS and hostname privacy"
         "Downloads" -> "Quality, folders and cache"
@@ -166,7 +166,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 }
                 item { Group("Accent colour", if (s.accent == null) "The colours follow the cover of the song" else null) { BoxWithConstraints(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) { val n = if (maxWidth > 500.dp) 10 else 5; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) { Accents.indices.chunked(n).forEach { r -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { r.forEach { i -> val c = Accents[i]; val on = s.accent == c; val z by animateDpAsState(if (on) 32.dp else 40.dp, spring(0.6f, 500f), label = "dot"); val ring = c?.let { Color(it) } ?: Color(0xFFB03AFB)
                     Box(Modifier.size(48.dp).tap(CircleShape, label = if (c == null) "From the cover" else "Colour $i") { set { it.copy(accent = c) } }.semantics { selected = on }.drawBehind { if (on) drawCircle(ring, size.minDimension / 2 - 2.5.dp.toPx(), style = Stroke(2.5.dp.toPx())) }, contentAlignment = Alignment.Center) { Box(Modifier.size(z).clip(CircleShape).background(if (c == null) Brush.sweepGradient(listOf(Color(0xFFFF7A45), Color(0xFFE0368C), Color(0xFF5B6CFF), Color(0xFF14B8A6), Color(0xFFFF7A45))) else Brush.verticalGradient(listOf(lerp(ring, Color.White, 0.18f), ring)))) } } } } } } } }
-                item { Group("Effects") { if (form != Form.Tv) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("Animated reactions", "Show a face when you like, unlike or dislike a song", s.kiss) { set { it.copy(kiss = !it.kiss) } }; if (form != Form.Tv) Toggle("Touch sound and vibration", "A soft click and a small vibration on every tap (awaz aur vibration)", s.touchFeel) { set { it.copy(touchFeel = !it.touchFeel) } } } }
+                item { Group("Effects") { if (form != Form.Tv) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("Animated reactions", "Show a face when you like, unlike or dislike a song", s.kiss) { set { it.copy(kiss = !it.kiss) } }; if (form != Form.Tv) Toggle("Touch sound and vibration", "A soft click and a small vibration on every tap", s.touchFeel) { set { it.copy(touchFeel = !it.touchFeel) } } } }
             }
             if (part == "Player") {
                 item { Group("Player") {
@@ -238,10 +238,10 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 }
             }
             if (part == "Extras") {
-                item { Group("R Beat Extras", "Pro Studio, 3D Spatial, AI DJ, Glass Theme, Offline Playlist, Concert Live, Headphone Tuning, Sleep Sounds, Wrapped Film — sab ek jagah") { Go("Open R Beat Extras", "Sab god-level features, har card par honest limit likhi hai", Icons.Rounded.Bolt) { app.nav.go(Page.Extras) } } }
+                item { Group("R Beat Extras", "Pro Studio, 3D Spatial, AI DJ, Glass Theme, Offline Playlist, Concert Live, Headphone Tuning, Sleep Sounds and Wrapped Film, all in one place") { Go("Open R Beat Extras", "Every premium feature, with its honest limit on each card", Icons.Rounded.Bolt) { app.nav.go(Page.Extras) } } }
             }
             if (part == "Room") {
-                item { Group("Listen Together", "Room server: NOT CONFIGURED — live sync dusre phone se abhi nahi hoga, code aur queue yahin kaam karte hain") { Go("Open Listen Together room", "Room banao, code share karo, dost ke saath queue dekho", Icons.Rounded.Groups) { app.nav.go(Page.Room) } } }
+                item { Group("Listen Together", "Room server: NOT CONFIGURED. Live sync with another phone is not available yet; the code and queue work on this phone.") { Go("Open Listen Together room", "Create a room, share the code, and watch the queue with a friend", Icons.Rounded.Groups) { app.nav.go(Page.Room) } } }
             }
             if (part == "Backup") {
                 item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("R Beat backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't an R Beat backup") } } } }  } }
