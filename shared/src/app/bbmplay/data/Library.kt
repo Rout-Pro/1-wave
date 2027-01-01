@@ -38,6 +38,7 @@ data class Settings(
     /** Update version the user put aside with Later; never pop it again. */ val dismissedUpdate: String = "",
     /** Extras: double-tap seek in the player; theme follows album art. */
     val gesturePlayer: Boolean = false, val albumTheme: Boolean = true,
+    /** "New music is out" alerts when fresh songs land on the new-releases shelf. */ val newMusic: Boolean = true,
 )
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)
