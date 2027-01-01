@@ -55,7 +55,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
         val here = when (page) { is Page.Opened -> rememberTones(page.card.art); is Page.ArtistPage -> rememberTones(page.art); else -> null }
         BbmTheme(app, form, wide, here ?: playing, still, low, if (form == Form.Desk) magnify(maxWidth.value, maxHeight.value) else if (form == Form.Phone) fit(minOf(maxWidth, maxHeight).value) else 1f) {
             // The app comes in softly when it opens, and leaves the same way.
-            val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.9f, 300f, 0.001f)) }
+            val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.86f, 240f, 0.0005f)) }
             val sheets = remember { mutableStateListOf<Menu>().apply { start?.let(::add) } }; val menu = sheets.lastOrNull(); val haze = remember { HazeState() }; val pageGlass = rememberGlassBackdrop(paint.ground); val topGlass = rememberGlassBackdrop(paint.ground); val tv = form == Form.Tv; val root = remember { FocusRequester() }
             LaunchedEffect(app.updates.shown) { if (app.updates.shown) { if (Menu.Update !in sheets) sheets += Menu.Update; app.updates.shown = false; app.updates.card = false } }
             LaunchedEffect(app.askLock) { if (app.askLock) { app.askLock = false; app.library.settings { it.copy(lockAsked = true) }; sheets += Menu.Ask("A full-screen player on the lock screen?", "The cover can fill your locked screen while music plays. Android asks for one permission: turn on Display over other apps for R Beat. On OPPO, OnePlus and vivo, also allow Show on lock screen if you find it there.", "Allow") { app.platform.allowLock() } } }
@@ -67,7 +67,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
                 val hit = { e: KeyEvent -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Tab || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) lead.value = true; if (tv && held.again(e) && (e.key in Once || e.key in Winding && held.fast() || e.key in Channels && (menu == null && (app.nav.open || app.nav.current.page != Page.Studio)))) true else if (menu != null && e.key !in Songs) false else shortcut(app, form, e) }
                 // As long as nothing on the page has been reached yet, a window brings its keys here itself.
                 SideEffect { app.nav.keys = hit }
-                Box(Modifier.fillMaxSize().background(paint.ground).graphicsLayer { val k = door.value; if (k < 0.999f || k > 1.001f) { alpha = k.coerceIn(0f, 1f); val z = 0.94f + 0.06f * k; scaleX = z; scaleY = z } }.onPreviewKeyEvent(hit).pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
+                Box(Modifier.fillMaxSize().background(paint.ground).graphicsLayer { val k = door.value; if (k < 0.999f || k > 1.001f) { alpha = k.coerceIn(0f, 1f); val z = 0.955f + 0.045f * k; scaleX = z; scaleY = z; translationY = (1f - k) * 26.dp.toPx() } }.onPreviewKeyEvent(hit).pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
                     // The page steps back a little while the player lies over it.
                     // Sheets are glass over all that lies below them, the player included.
                     Box(Modifier.fillMaxSize().then(if (veil && !tv) Modifier.glassSourceOf(topGlass) else Modifier)) {
@@ -171,6 +171,9 @@ private fun PhoneShell(app: Bbm) {
     val haze = LocalHaze.current!!; val q by app.player.queue.collectAsState(); val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val head = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val p = paint; val low = LocalLow.current
     val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp; val song = q.current != null; val fold = rememberFold(app)
     val compactSettings = low || app.nav.current.page == Page.SettingsPage
+    // Opening choreography: header settles first, dock rises a beat later.
+    val entered = remember { Animatable(if (app.opened) 1f else 0f) }
+    LaunchedEffect(Unit) { if (entered.value < 1f) { delay(90); entered.animateTo(1f, spring(0.84f, 260f, 0.0005f)) } }
     Box(Modifier.fillMaxSize()) {
         val home = app.nav.current.page == Page.Home
         Box(Modifier.fillMaxSize().glassSource()) { Aurora(); CompositionLocalProvider(LocalHead provides head + if (home) 62.dp else 4.dp, LocalFoot provides foot + 74.dp + if (song && !compactSettings) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
@@ -181,14 +184,14 @@ private fun PhoneShell(app: Bbm) {
         // over those was the double layout on top of every screen. The header is a
         // sibling of the backdrop source (never inside it), so page content passes
         // behind it and shows blurred inside the glass, like R2 Music's floating header.
-        if (home) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 14.dp).padding(top = head + 6.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (home) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 14.dp).padding(top = head + 6.dp).height(56.dp).graphicsLayer { val k = entered.value; alpha = k.coerceIn(0f, 1f); translationY = (1f - k) * -18.dp.toPx() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.height(56.dp).glass(CircleShape, lift = 12.dp, header = true).padding(start = 7.dp, end = 16.dp), contentAlignment = Alignment.Center) { Crest(tall = 44.dp) }
             Spacer(Modifier.weight(1f)); HomeUpdates()
             RoundB(Icons.Rounded.Mic, "Voice search", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { if (app.platform.hasVoice) app.platform.listen { w -> app.nav.ask = w; app.nav.spot = true } else app.nav.spot = true }
             RoundB(Icons.Rounded.Groups, "Listen Together room", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { app.nav.go(Page.Room) }
             RoundB(if (p.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "Light or dark look", 52.dp, 24.dp, modifier = Modifier.glass(CircleShape, lift = 12.dp, header = true)) { app.library.settings { it.copy(look = if (p.dark) Look.Light else Look.Dark) } }
         }
-        AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+        AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter).graphicsLayer { val k = entered.value; alpha = k.coerceIn(0f, 1f); translationY = (1f - k) * 34.dp.toPx(); val z = 0.97f + 0.03f * k; scaleX = z; scaleY = z }, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 64.dp, 60.dp, 620.dp, flat = false, held = compactSettings && song) { _, one -> MiniPlayer(app, one) } }
         }
     }
