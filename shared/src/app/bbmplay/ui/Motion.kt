@@ -84,6 +84,22 @@ class Stretch(private val a: State<Float>, private val b: State<Float>) { val fr
     LaunchedEffect(at, direct, lens) { if (still) { a.snapTo(at); b.snapTo(at) } else if (lens && direct) { launch { a.animateTo(at, spring(1f, 1000f)) }; launch { b.animateTo(at, spring(0.92f, 540f)) } } else if (lens) { launch { a.animateTo(at, spring(0.92f, 680f)) }; launch { b.animateTo(at, spring(0.92f, 540f)) } } else { val up = at > b.value; launch { a.animateTo(at, if (up) Springs.trail else Springs.lead) }; launch { b.animateTo(at, if (up) Springs.lead else Springs.trail) } } }
     return remember { Stretch(a.asState(), b.asState()) }
 }
+/** Dock lens variant: the drag target lives in a float state read only here
+ * (snapshotFlow), never in composition, so a finger move does not recompose
+ * the dock, its labels or its layout — only the pill's draw/layout phases.
+ * Position snaps 1:1 to the finger; the trailing edge springs behind it. */
+@Composable fun rememberLensStretch(target: State<Float>, dragging: State<Boolean>, lens: Boolean = true): Stretch {
+    val a = remember { Animatable(target.value) }; val b = remember { Animatable(target.value) }; val still = LocalStill.current
+    LaunchedEffect(still) {
+        snapshotFlow { target.value to dragging.value }.collectLatest { (at, direct) ->
+            if (still) { a.snapTo(at); b.snapTo(at) }
+            else if (lens && direct) { a.snapTo(at); launch { b.animateTo(at, spring(0.92f, 540f)) } }
+            else if (lens) { launch { a.animateTo(at, spring(0.92f, 680f)) }; launch { b.animateTo(at, spring(0.92f, 540f)) } }
+            else { val up = at > b.value; launch { a.animateTo(at, if (up) Springs.trail else Springs.lead) }; launch { b.animateTo(at, if (up) Springs.lead else Springs.trail) } }
+        }
+    }
+    return remember { Stretch(a.asState(), b.asState()) }
+}
 
 /** One of a few, side by side in a tray; a knob slides to the chosen one. */
 @Composable fun Segments(items: List<String>, chosen: Int, modifier: Modifier = Modifier, height: Dp = 40.dp, onPick: (Int) -> Unit) { val p = paint
