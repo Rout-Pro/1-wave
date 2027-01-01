@@ -135,24 +135,24 @@ fun OfflineHome() {
                         Ic(Icons.Rounded.Folder, 34.dp, p.accent)
                     }
                     Spacer(Modifier.height(14.dp))
-                    T("Device ke gaane yahan dikhenge", Type.head, lines = 2)
+                    T("Songs on this device will appear here", Type.head, lines = 2)
                     Spacer(Modifier.height(6.dp))
                     T(
-                        "Internet off hai. Phone me rakhe gaane Home par dikhane ke liye audio permission chahiye — ek baar allow kar do, phir har baar automatic aayenge.",
+                        "You are offline. Audio permission is needed to show songs stored on this phone on Home. Allow it once and they will appear automatically every time.",
                         Type.body, color = p.soft, lines = 4,
                     )
                     Spacer(Modifier.height(16.dp))
                     Pill("Allow access", Icons.Rounded.LibraryMusic, filled = true, big = true) { app.readOwn() }
                     Spacer(Modifier.height(10.dp))
                     T(
-                        "Dialog na aaye to Settings > Apps > R Beat > Permissions me Audio allow karo.",
+                        "If no dialog appears, allow Audio in Settings > Apps > R Beat > Permissions.",
                         Type.small, color = p.faint, lines = 3,
                     )
                 }
             }
             songs.isEmpty() -> item("offline-empty") {
                 Sorry(
-                    "Is device par koi gaana nahi mila. Internet aane par gaane download kar lo, phir offline yahin milenge.",
+                    "No songs were found on this device. Download songs when you are back online and they will be available offline here.",
                     Icons.Rounded.MusicOff, null,
                 )
             }
