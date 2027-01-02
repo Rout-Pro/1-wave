@@ -102,8 +102,9 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
     val shape = RoundedCornerShape(30)
     val tones = if (p.dark && !on) listOf(Color(0xFF484A4D), Color(0xFF2C2D30), Color(0xFF202124))
         else listOf(Color.White, Color(0xFFF0F0F1), Color(0xFFE3E3E5))
-    Box(Modifier.size(size).background(Brush.verticalGradient(tones), shape)
-        .border(1.dp, if (p.dark) Color.White.copy(.22f) else Color.Black.copy(.12f), shape),
+    Box(Modifier.size(size).clip(shape).background(Brush.verticalGradient(tones.map { it.copy(alpha = if (p.dark && !on) 0.62f else 0.82f) }))
+        .background(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.16f else 0.45f), Color.Transparent, Color.Black.copy(0.06f))))
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .55f else .95f), Color.White.copy(.10f), Color.Black.copy(if (p.dark) .24f else .10f))), shape),
         contentAlignment = Alignment.Center) {
         Ic(i, size * .54f, if (p.dark && !on) Color.White else Color(0xFF191C21),
             Modifier.graphicsLayer { rotationZ = turn() })
@@ -304,9 +305,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         val shape = RoundedCornerShape(26.dp)
         Column(
             modifier.fillMaxWidth().tap(shape, label = "About R Beat") { app.nav.go(Page.About) }
-                .background(p.panel, shape)
-                
-                .border(1.dp, p.line, shape).padding(if (both) 14.dp else 18.dp)
+                .inlineGlass(shape).padding(if (both) 14.dp else 18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Logo(if (both) 44.dp else 58.dp)
@@ -357,7 +356,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
                 Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
-            Column(Modifier.fillMaxWidth().background(p.panel, RoundedCornerShape(24.dp)).padding(5.dp)) {
+            Column(Modifier.fillMaxWidth().inlineGlass(RoundedCornerShape(24.dp)).padding(5.dp)) {
                 entries.forEachIndexed { i, x -> key(x.id) { CategoryRow(x, i == entries.lastIndex) } }
             }
         }
@@ -427,7 +426,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             LaunchedEffect(find, here?.id) {
                 if (find && here == null) list.scrollToItem(0)
             }
-            AnimatedContent(here?.id.orEmpty(), Modifier.fillMaxWidth().weight(1f).sweep(steps = false) { w -> w < 0 && app.nav.back() }, transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else { val w = if (targetState.isEmpty()) -1 else 1; (slideInHorizontally(spring(0.95f, 420f)) { (if (w > 0) it else it / 4) * w } + fadeIn(tween(160))) togetherWith (slideOutHorizontally(spring(1f, 420f)) { -(if (w > 0) it / 4 else it) * w } + fadeOut(tween(180))) } }, label = "subject") { id -> val x = subjects.firstOrNull { it.id == id }
+            AnimatedContent(here?.id.orEmpty(), Modifier.fillMaxWidth().weight(1f).sweep(steps = false) { w -> w < 0 && app.nav.back() }, transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else { val w = if (targetState.isEmpty()) -1 else 1; (slideInHorizontally(spring(0.92f, 460f)) { (if (w > 0) it else it / 4) * w } + fadeIn(tween(180))) togetherWith (slideOutHorizontally(spring(1f, 460f)) { -(if (w > 0) it / 4 else it) * w } + fadeOut(tween(160))) } }, label = "subject") { id -> val x = subjects.firstOrNull { it.id == id }
                 if (x != null) Detail(x, Modifier.fillMaxSize()) else Rows(Modifier.fillMaxSize(), list, panelInsets()) {
                     item("search") { SearchSettings(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
                     if (terms.isEmpty()) {

@@ -44,8 +44,10 @@ import kotlinx.coroutines.*
 
 /** A pane of clear glass: light falls on its upper edge and it is a touch brighter there. */
 fun Modifier.pane(shape: Shape, lit: Float = 0f): Modifier = composed { val p = paint; val a = if (p.pure) 0.125f else if (p.dark) 0.085f else 0.62f; val w = if (p.dark) Color.White else lerp(Color.White, p.glow, 0.02f)
-    clip(shape).background(Brush.verticalGradient(listOf(w.copy(a * 1.35f), w.copy(a * 0.8f)))).then(if (lit > 0f) Modifier.background(Brush.linearGradient(listOf(p.glow.copy(0.42f * lit), p.second.copy(0.20f * lit)))) else Modifier)
-        .border(1.dp, Brush.verticalGradient(if (p.dark) listOf(lerp(Color.White, p.glow, lit * 0.5f).copy((if (p.pure) 0.36f else 0.26f) + 0.4f * lit), Color.White.copy((if (p.pure) 0.14f else 0.07f) + 0.2f * lit)) else listOf(lerp(Color.White, p.glow, lit).copy(0.95f), lerp(Color(0xFF14161A), p.glow, lit).copy(0.08f + 0.4f * lit))), shape) }
+    clip(shape).background(Brush.verticalGradient(listOf(w.copy(a * 1.35f), w.copy(a * 0.8f))))
+        .background(Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.07f else 0.30f), 0.42f to Color.Transparent, 1f to Color.Black.copy(if (p.dark) 0.06f else 0.03f)))
+        .then(if (lit > 0f) Modifier.background(Brush.linearGradient(listOf(p.glow.copy(0.42f * lit), p.second.copy(0.20f * lit)))) else Modifier)
+        .border(1.dp, Brush.verticalGradient(if (p.dark) listOf(lerp(Color.White, p.glow, lit * 0.5f).copy((if (p.pure) 0.55f else 0.45f) + 0.4f * lit), Color.White.copy((if (p.pure) 0.14f else 0.08f) + 0.2f * lit), Color.Black.copy(0.22f)) else listOf(lerp(Color.White, p.glow, lit).copy(0.95f), Color.White.copy(0.30f), lerp(Color(0xFF14161A), p.glow, lit).copy(0.09f + 0.4f * lit))), shape) }
 
 // Older backups may contain a partial or oversized bank. Never index it directly.
 internal fun SoundSettings.studioSafe(): SoundSettings {
@@ -105,7 +107,7 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
 /** The original for as long as this is held. */
 @Composable private fun Compare(on: Boolean, set: (Boolean) -> Unit) { val p = paint; val now by rememberUpdatedState(set); val was by rememberUpdatedState(on); var held by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { if (held) now(true) } }
-    Row(Modifier.height(38.dp).clip(CircleShape).background(p.text.copy(if (held) 0.24f else 0.10f)).semantics { contentDescription = "Hold to hear the original" }.pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); if (was) { held = true; now(false); try { while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } finally { held = false; now(true) } } } }.padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.Hearing, 18.dp); Spacer(Modifier.width(8.dp)); T(if (held) "The original" else "Hold to compare", Type.item.copy(fontSize = 13.5.sp)) } }
+    Row(Modifier.height(38.dp).inlineGlass(CircleShape, if (held) 1.15f else 0.85f).semantics { contentDescription = "Hold to hear the original" }.pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); if (was) { held = true; now(false); try { while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } finally { held = false; now(true) } } } }.padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.Hearing, 18.dp); Spacer(Modifier.width(8.dp)); T(if (held) "The original" else "Hold to compare", Type.item.copy(fontSize = 13.5.sp)) } }
 
 @Composable private fun SoundTab(s: SoundSettings, side: Dp, set: ((SoundSettings) -> SoundSettings) -> Unit, slide: ((SoundSettings) -> SoundSettings) -> Unit, done: () -> Unit) { val app = LocalApp.current; val menu = LocalMenu.current; val p = paint
     Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(12.dp)) {

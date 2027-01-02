@@ -58,7 +58,7 @@ fun OfflineHome() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    Modifier.clip(CircleShape).background(p.high.part(0.9f)).border(1.dp, p.line, CircleShape)
+                    Modifier.inlineGlass(CircleShape, 0.85f)
                         .padding(horizontal = 13.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -127,11 +127,10 @@ fun OfflineHome() {
             app.ownDenied && songs.isEmpty() -> item("offline-permission") {
                 Column(
                     Modifier.padding(horizontal = side()).fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp)).background(p.panel.part(if (p.dark) 0.72f else 0.92f))
-                        .border(1.dp, p.line, RoundedCornerShape(24.dp)).padding(20.dp),
+                        .inlineGlass(RoundedCornerShape(24.dp)).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.size(72.dp).clip(CircleShape).background(p.high), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(72.dp).inlineGlass(CircleShape), contentAlignment = Alignment.Center) {
                         Ic(Icons.Rounded.Folder, 34.dp, p.accent)
                     }
                     Spacer(Modifier.height(14.dp))

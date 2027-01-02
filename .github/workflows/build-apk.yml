@@ -69,15 +69,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp out/RBeat-arm64.apk out/RBeat-v2.8.1-arm64.apk
-          gh release view v2.8.1 >/dev/null 2>&1 || gh release create v2.8.1 --title "R Beat v2.8.1" --notes "- R Beat v2.8.1 (versionCode 225), package app.bbmplay.player
+          cp out/RBeat-arm64.apk out/RBeat-v2.8.4-arm64.apk
+          gh release view v2.8.4 >/dev/null 2>&1 || gh release create v2.8.4 --title "R Beat v2.8.4" --notes "- R Beat v2.8.4 (versionCode 228), package app.bbmplay.player
           - Developed by Gyan. GPL-3.0 licence and credit notices kept in Open-source licences.
-          - UI heavy smooth + ultra polish: list keys/contentType har jagah, sort/filter/group remember mein, cover regex cache, image crossfade + strong memory cache, scroll thumb cache, search caret draw-phase. Glass/dock pill lens/header/mini-player/player files hash-untouched.
-          - Naye Extras Pro features: Smart Shuffle Pro (taste/fresh/artist-spread), Lyrics Karaoke (synced line + progress), Visualizer Pro (asli FFT bars/wave/ring), Playlist Cover Studio (phone par generative cover + image share), Offline Smart Download, Widget Pro (prev/play/next/like + pin), Crossfade presets (DJ tight/Radio/Chill/Album gapless), Sleep Timer Fade length (10/20/45/90s) + gaane ke baad band.
-          - Honest limits: beat-match approximate (beat grid analysis nahi), cover cloud AI nahi phone par banta hai aur playlist ke andar set nahi hota, karaoke synced lyrics par hi, smart shuffle phone par taste hisaab hai.
-          - Crash guards: null-id songs, TopHit, Settings subject, widget draw. Home clean, Extras Settings mein, About Instagram @r2xgyan QR rakha.
-          - Live Lyrics Island bilkul nahi add kiya (owner excluded)."
-          gh release upload v2.8.1 out/RBeat-v2.8.1-arm64.apk --clobber
+          - Liquid glass extended: cards, grouped panels, chips, pills, search fields, segmented trays, settings panels, download rows and player trays now use the same glass material. Floating chrome (dock, header, mini player, sheets, search) keeps the real R2 Music Kyant backdrop refraction with lens and specular rim; surfaces inside the page use an honest tinted glass fallback and never sample the layer they sit in.
+          - Animation smoothness: page transitions, sheet opening, search, update card, download bubble, island, theme icon, toggle, chips and pills all settle on tuned springs.
+          - Dock pill drag keeps the v2.8.2 layout/draw-phase technique; glass and lens numbers unchanged.
+          - Home stays clean, Extras stay in Settings, Room opens from the header Groups icon, About keeps the @r2xgyan QR, and the New music notification stays.
+          - Live Lyrics Island is not included (owner excluded)."
+          gh release upload v2.8.4 out/RBeat-v2.8.4-arm64.apk --clobber
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

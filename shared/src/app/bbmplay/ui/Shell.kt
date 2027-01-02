@@ -55,7 +55,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
         val here = when (page) { is Page.Opened -> rememberTones(page.card.art); is Page.ArtistPage -> rememberTones(page.art); else -> null }
         BbmTheme(app, form, wide, here ?: playing, still, low, if (form == Form.Desk) magnify(maxWidth.value, maxHeight.value) else if (form == Form.Phone) fit(minOf(maxWidth, maxHeight).value) else 1f) {
             // The app comes in softly when it opens, and leaves the same way.
-            val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.86f, 240f, 0.0005f)) }
+            val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.88f, 230f, 0.0005f)) }
             val sheets = remember { mutableStateListOf<Menu>().apply { start?.let(::add) } }; val menu = sheets.lastOrNull(); val haze = remember { HazeState() }; val pageGlass = rememberGlassBackdrop(paint.ground); val topGlass = rememberGlassBackdrop(paint.ground); val tv = form == Form.Tv; val root = remember { FocusRequester() }
             LaunchedEffect(app.updates.shown) { if (app.updates.shown) { if (Menu.Update !in sheets) sheets += Menu.Update; app.updates.shown = false; app.updates.card = false } }
             LaunchedEffect(app.askLock) { if (app.askLock) { app.askLock = false; app.library.settings { it.copy(lockAsked = true) }; sheets += Menu.Ask("A full-screen player on the lock screen?", "The cover can fill your locked screen while music plays. Android asks for one permission: turn on Display over other apps for R Beat. On OPPO, OnePlus and vivo, also allow Show on lock screen if you find it there.", "Allow") { app.platform.allowLock() } } }
@@ -77,7 +77,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
                     Box(Modifier.fillMaxSize().drawWithContent { if (!(over.isIdle && over.currentState && !(app.nav.peels == "player" && app.nav.peel > 0f))) drawContent() }.then(if (tv) Modifier.focusRequester(root).focusRestorer().focusGroup() else Modifier.graphicsLayer { val pull = if (app.nav.peels == "page") app.nav.peel else 0f; if (away > 0.001f || pull > 0.001f) { val z = 1f - 0.05f * away - 0.06f * pull; scaleX = z; scaleY = z; alpha = 1f - 0.3f * away; translationX = 26.dp.toPx() * pull; if (pull > 0.001f) { shape = RoundedCornerShape(30.dp); clip = true } } })) { when { tv -> TvShell(app); wide -> WideShell(app); else -> PhoneShell(app) } }
                     AnimatedVisibility(over, enter = if (tv) slideInVertically(spring(0.88f, 260f)) { it } + fadeIn(tween(120)) else EnterTransition.None, exit = if (tv) slideOutVertically(spring(1f, 420f)) { it } + fadeOut(tween(300)) else ExitTransition.None) {
                         // It grows out of the song at the foot like a pane that is pulled open, and goes back into it.
-                        val k = transition.animateFloat({ if (still) snap() else if (targetState == EnterExitState.Visible) spring(0.90f, 210f, 0.0005f) else spring(1f, 330f, 0.0005f) }, label = "rise") { if (it == EnterExitState.Visible) 1f else 0f }; val rise = remember { if (tv) null else Rise(k, app.nav) }
+                        val k = transition.animateFloat({ if (still) snap() else if (targetState == EnterExitState.Visible) spring(0.92f, 220f, 0.0005f) else spring(1f, 360f, 0.0005f) }, label = "rise") { if (it == EnterExitState.Visible) 1f else 0f }; val rise = remember { if (tv) null else Rise(k, app.nav) }
                         CompositionLocalProvider(LocalRise provides rise) { NowPlaying(playing, (if (app.nav.open) Modifier.stay() else Modifier).then(if (rise != null) Modifier.rising(rise) else Modifier).graphicsLayer { val pull = if (app.nav.peels == "player") app.nav.peel else 0f; if (pull > 0.001f) { val z = 1f - 0.10f * pull; scaleX = z; scaleY = z; translationY = size.height * 0.10f * pull; shape = RoundedCornerShape(36.dp * pull.coerceAtMost(1f)); clip = true } }.pointerInput(Unit) { detectTapGestures { } }) { app.nav.close() } } }
                     }
                     LoadBubble(app, if (tv) 96.dp else if (wide) if (this@BoxWithConstraints.maxWidth >= 1180.dp || low) 100.dp else 180.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (q.current != null) 150.dp else 82.dp)
@@ -141,7 +141,7 @@ private fun Pages(app: Bbm, modifier: Modifier = Modifier) {
     val keep = rememberSaveableStateHolder(); val now = app.nav.current; val still = LocalStill.current; val tv = LocalForm.current == Form.Tv; val den = LocalDensity.current
     LaunchedEffect(now.key) { app.nav.under = false }
     AnimatedContent(now, modifier, transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else { val d = if (app.nav.forward) 1 else -1; // The new page is there from the first picture on and only settles: the screen is never empty in between.
-        val x = with(den) { (if (tv) 26.dp else 34.dp).roundToPx() }; (fadeIn(tween(130, easing = LinearOutSlowInEasing), 0.45f) + slideInHorizontally(spring(1f, 700f)) { x * d }) togetherWith fadeOut(tween(70, easing = LinearEasing)) using null } }, contentKey = { it.key }, label = "page") { e ->
+        val x = with(den) { (if (tv) 26.dp else 30.dp).roundToPx() }; (fadeIn(tween(170, easing = LinearOutSlowInEasing), 0.35f) + slideInHorizontally(spring(0.94f, 560f)) { x * d }) togetherWith (fadeOut(tween(110, easing = LinearEasing)) + slideOutHorizontally(spring(1f, 640f)) { -x / 3 * d }) using null } }, contentKey = { it.key }, label = "page") { e ->
         keep.SaveableStateProvider(e.key) {
             val f = remember { FocusRequester() }
             val spot = remember { mutableStateOf<FocusRequester?>(null, neverEqualPolicy()) }; val kept = androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
@@ -173,7 +173,7 @@ private fun PhoneShell(app: Bbm) {
     val compactSettings = low || app.nav.current.page == Page.SettingsPage
     // Opening choreography: header settles first, dock rises a beat later.
     val entered = remember { Animatable(if (app.opened) 1f else 0f) }
-    LaunchedEffect(Unit) { if (entered.value < 1f) { delay(90); entered.animateTo(1f, spring(0.84f, 260f, 0.0005f)) } }
+    LaunchedEffect(Unit) { if (entered.value < 1f) { delay(70); entered.animateTo(1f, spring(0.86f, 280f, 0.0005f)) } }
     Box(Modifier.fillMaxSize()) {
         val home = app.nav.current.page == Page.Home
         Box(Modifier.fillMaxSize().glassSource()) { Aurora(); CompositionLocalProvider(LocalHead provides head + if (home) 62.dp else 4.dp, LocalFoot provides foot + 74.dp + if (song && !compactSettings) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
@@ -193,8 +193,8 @@ private fun PhoneShell(app: Bbm) {
                 .tap(CircleShape, sink = 0.86f, label = "Light or dark look") { app.library.settings { it.copy(look = if (p.dark) Look.Light else Look.Dark) } }
                 .semantics { contentDescription = "Light or dark look" }, contentAlignment = Alignment.Center) {
                 AnimatedContent(p.dark, transitionSpec = {
-                    (fadeIn(tween(220)) + scaleIn(spring(0.62f, 420f), 0.55f) + slideInVertically(spring(0.8f, 420f)) { it / 2 })
-                        .togetherWith(fadeOut(tween(140)) + scaleOut(tween(160), 0.55f) + slideOutVertically(tween(160)) { -it / 2 })
+                    (fadeIn(tween(200)) + scaleIn(spring(0.68f, 460f), 0.55f) + slideInVertically(spring(0.82f, 460f)) { it / 2 })
+                        .togetherWith(fadeOut(tween(130)) + scaleOut(spring(1f, 560f), 0.55f) + slideOutVertically(spring(1f, 560f)) { -it / 2 })
                 }, label = "themeIcon") { dark ->
                     Box(Modifier.graphicsLayer { rotationZ = if (dark) 0f else 0f }) {
                         Ic(if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, 24.dp, p.text)

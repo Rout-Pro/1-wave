@@ -386,13 +386,49 @@ fun Modifier.liquidBubbleHighlight(dark: Boolean, intensity: () -> Float): Modif
     }
 }
 
+/** Liquid glass for surfaces that live INSIDE the captured page layer (cards, chips,
+ *  fields, trays, settings panels). It must never sample the backdrop layer it sits
+ *  in — drawing that layer from inside itself is self-referential and crashes on
+ *  launch. So this is the same material without backdrop sampling: a translucent
+ *  black/white scrim the page light shines through, a top sheen, a soft foot shade
+ *  and the same 1dp specular rim as [glass]. Floating chrome that is a sibling of
+ *  the captured layer keeps using [glass] with real refraction. When glass is off,
+ *  on a TV or a weak device, it is the plain raised pane it replaces. */
+fun Modifier.inlineGlass(shape: Shape, strength: Float = 1f): Modifier = composed {
+    val p = paint
+    val app0 = LocalApp.current
+    val settings by remember(app0) { app0.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app0.library.data.value.settings)
+    val on = !app0.light && app0.platform.blurs && LocalForm.current != Form.Tv && settings.glass
+    if (!on) {
+        clip(shape)
+            .background(if (p.dark) Color(0xFF1C1D21) else Color(0xFFF3F5FA))
+            .background(Brush.linearGradient(listOf(Color.White.copy(if (p.dark) .08f else .68f), Color.Transparent)))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .18f else .96f), p.text.copy(.065f))), shape)
+    } else {
+        val k = (strength * settings.glassTint.coerceIn(0.55f, 1.25f)).coerceIn(0.4f, 1.4f)
+        val scrim = if (p.dark) Color.Black else Color.White
+        val top = (if (p.dark) 0.21f else 0.54f) * k
+        val foot = (if (p.dark) 0.13f else 0.40f) * k
+        clip(shape)
+            .background(Brush.verticalGradient(listOf(scrim.copy(top.coerceAtMost(0.72f)), scrim.copy(foot.coerceAtMost(0.62f)))))
+            .background(Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.10f else 0.38f), 0.42f to Color.Transparent, 1f to Color.Black.copy(if (p.dark) 0.07f else 0.035f)))
+            .drawWithCache {
+                val o = shape.createOutline(size, layoutDirection, this)
+                val rim = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.55f else 0.95f), Color.White.copy(if (p.dark) 0.10f else 0.30f), Color.Black.copy(if (p.dark) 0.24f else 0.09f)))
+                onDrawWithContent { drawContent(); drawOutline(o, rim, style = Stroke(1.dp.toPx())) }
+            }
+    }
+}
+
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =
     Text(text, modifier, color = color, fontFamily = style.fontFamily ?: LocalAppFont.current, style = LocalTextStyle.current.merge(style), maxLines = lines, overflow = TextOverflow.Ellipsis, fontWeight = weight ?: style.fontWeight, textAlign = align)
 @Composable fun Ic(i: ImageVector, size: Dp = 24.dp, color: Color = paint.text, modifier: Modifier = Modifier, label: String? = null) = Icon(i, label, modifier.size(size), tint = color)
 
 @Composable
 fun RoundB(i: ImageVector, label: String, size: Dp = 44.dp, icon: Dp = size * 0.52f, color: Color = paint.text, fill: Color = Color.Transparent, modifier: Modifier = Modifier, hold: (() -> Unit)? = null, onClick: () -> Unit) =
-    Box(modifier.size(size).tap(CircleShape, sink = 0.86f, hold = hold, onClick = onClick).semantics { contentDescription = label }.clip(CircleShape).background(fill), contentAlignment = Alignment.Center) { Ic(i, icon, color) }
+    // A translucent fill means a glass key; a solid fill (a bright play key) stays solid.
+    Box(modifier.size(size).tap(CircleShape, sink = 0.86f, hold = hold, onClick = onClick).semantics { contentDescription = label }
+        .then(if (fill != Color.Transparent && fill.alpha < 0.95f) Modifier.inlineGlass(CircleShape, 0.85f) else Modifier.clip(CircleShape).background(fill)), contentAlignment = Alignment.Center) { Ic(i, icon, color) }
 
 /** A key of the remote and where it leads. */
 @Composable fun Hint(key: String, leads: String, modifier: Modifier = Modifier) { val p = paint; Row(modifier.clip(RoundedCornerShape(8.dp)).background(p.text.copy(0.13f)).padding(start = 4.dp, end = 8.dp, top = 3.dp, bottom = 3.dp).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) { Box(Modifier.clip(RoundedCornerShape(5.dp)).background(p.text.copy(0.85f)).padding(horizontal = 5.dp, vertical = 1.dp)) { T(key, Type.tag.copy(fontSize = 13.sp, lineHeight = 16.sp, letterSpacing = 0.sp), color = p.ground) }; Spacer(Modifier.width(6.dp)); T(leads, Type.small.copy(fontSize = 14.5.sp, lineHeight = 18.sp), color = p.text) } }
@@ -400,8 +436,15 @@ fun RoundB(i: ImageVector, label: String, size: Dp = 44.dp, icon: Dp = size * 0.
 @Composable
 fun Pill(text: String, icon: ImageVector? = null, filled: Boolean = false, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = paint; val sh = CircleShape
-    Row(modifier.height(if (big) 48.dp else 38.dp).tap(sh, out = filled, onClick = onClick).clip(sh).then(if (filled) Modifier.background(p.text) else Modifier.background(p.high.part(0.9f)).border(1.dp, p.line, sh)).padding(horizontal = if (big) 22.dp else 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        val c = if (filled) p.ground else p.text
+    // The plain pill is inline liquid glass; the filled one stays the solid primary
+    // action, with a glass sheen and specular rim over it. Both cross-fade smoothly
+    // when a toggle flips the pill between the two.
+    val fill by animateColorAsState(if (filled) p.text else Color.Transparent, spring(0.9f, 520f), label = "pillFill")
+    val c by animateColorAsState(if (filled) p.ground else p.text, spring(0.9f, 520f), label = "pillInk")
+    Row(modifier.height(if (big) 48.dp else 38.dp).tap(sh, out = filled, onClick = onClick).inlineGlass(sh, 0.85f)
+        .background(fill)
+        .background(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.10f else 0.30f), Color.Transparent)))
+        .padding(horizontal = if (big) 22.dp else 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         if (icon != null) { Ic(icon, if (big) 22.dp else 18.dp, c); if (text.isNotEmpty()) Spacer(Modifier.width(8.dp)) }
         if (text.isNotEmpty()) T(text, Type.item.copy(fontSize = if (big) 15.sp else 13.5.sp), color = c, modifier = Modifier.weight(1f, false))
     }
@@ -412,8 +455,12 @@ fun Chips(items: List<String>, chosen: Int, modifier: Modifier = Modifier, pad: 
     // The chosen one is always seen whole.
     LaunchedEffect(chosen) { if (chosen < 0) return@LaunchedEffect; val l = st.layoutInfo; val v = l.visibleItemsInfo.firstOrNull { it.index == chosen }; val over = v?.let { it.offset + it.size - (l.viewportEndOffset - l.afterContentPadding) }; if (v == null) st.scrollToItem(chosen) else if (v.offset < 0) st.animateScrollBy(v.offset.toFloat()) else if (over!! > 0) st.animateScrollBy(over.toFloat()) }
     LazyRow(modifier.then(if (LocalForm.current == Form.Tv) Modifier.focusRestorer() else Modifier.focusGroup()).grab(st, true), st, contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    items(items.size) { i -> val on = i == chosen; val p = paint; val c by animateColorAsState(if (on) p.text else p.high.part(0.8f), label = "chip")
-        Box(Modifier.height(36.dp).tap(CircleShape, role = Role.Tab) { onPick(i) }.semantics { selected = on }.clip(CircleShape).background(c).border(1.dp, if (on) Color.Transparent else p.line, CircleShape).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(items[i], Type.item.copy(fontSize = 13.5.sp), color = if (on) p.ground else p.text) } }
+    items(items.size) { i -> val on = i == chosen; val p = paint
+        // Inline liquid glass chips; the chosen one fills solid and its ink flips,
+        // both on one soft spring so the row settles instead of snapping.
+        val c by animateColorAsState(if (on) p.text else Color.Transparent, spring(0.88f, 540f), label = "chip")
+        val ink by animateColorAsState(if (on) p.ground else p.text, spring(0.88f, 540f), label = "chipInk")
+        Box(Modifier.height(36.dp).tap(CircleShape, role = Role.Tab) { onPick(i) }.semantics { selected = on }.inlineGlass(CircleShape, 0.85f).background(c).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(items[i], Type.item.copy(fontSize = 13.5.sp), color = ink) } }
 } }
 @Composable fun side(): Dp = if (LocalForm.current == Form.Tv) 51.dp else if (LocalWide.current) 32.dp else 20.dp
 
@@ -438,7 +485,7 @@ fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCorne
     val t = if (still || !st.playing || !LocalAwake.current) remember { mutableFloatStateOf(0.6f) } else rememberInfiniteTransition(label = "dance").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "dance")
     Canvas(Modifier.size(size)) { val w = this.size.width / 5; for (i in 0..2) { val h = this.size.height * (0.3f + 0.65f * abs(sin(t.value * (1.6f + i * 0.45f) + i * 1.7f))); drawRoundRect(color, Offset(i * 2 * w, this.size.height - h), Size(w, h), CornerRadius(w / 2)) } } }
 
-@Composable fun Tag(text: String, color: Color = paint.accent) = Box(Modifier.clip(RoundedCornerShape(5.dp)).background(color.copy(0.16f)).padding(horizontal = 5.dp, vertical = 1.5.dp)) { T(text, Type.tag, color = color) }
+@Composable fun Tag(text: String, color: Color = paint.accent) = Box(Modifier.clip(RoundedCornerShape(5.dp)).background(Brush.verticalGradient(listOf(color.copy(0.22f), color.copy(0.12f)))).border(0.8.dp, color.copy(0.35f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 1.5.dp)) { T(text, Type.tag, color = color) }
 @Composable fun Marks(t: Track) { if (t.explicit) { Box(Modifier.size(15.dp).clip(RoundedCornerShape(3.5.dp)).background(paint.faint.copy(0.55f)), contentAlignment = Alignment.Center) { T("E", Type.tag.copy(fontSize = 9.sp, letterSpacing = 0.sp), color = paint.ground) }; Spacer(Modifier.width(6.dp)) }
     if (t.lossless) { Tag(if (t.highResolution) "HI-RES" else "LOSSLESS"); Spacer(Modifier.width(6.dp)) } }
 
@@ -450,7 +497,9 @@ fun SongRow(t: Track, modifier: Modifier = Modifier, number: Int? = null, art: B
     // On an open page a fine line parts the songs; inside a pane the pane draws its own.
     val phone = LocalForm.current == Form.Phone; val pic = if (phone) 68.dp else 56.dp
     val line = p.line; val from = (if (art) pic + 13.dp else 13.dp) + if (number != null) 34.dp else 0.dp
-    Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).then(if (pad > 8.dp) Modifier.drawBehind { drawRect(line, Offset((from + 8.dp).toPx(), size.height - 0.5f), Size(size.width - (from + 16.dp).toPx(), 1.dp.toPx())) } else Modifier).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.accent.copy(0.12f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    val nowGlow by animateColorAsState(if (now) p.accent.copy(0.13f) else Color.Transparent, spring(0.9f, 480f), label = "nowRow")
+    val nowRim by animateColorAsState(if (now) p.accent.copy(0.35f) else Color.Transparent, spring(0.9f, 480f), label = "nowRim")
+    Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).then(if (pad > 8.dp) Modifier.drawBehind { drawRect(line, Offset((from + 8.dp).toPx(), size.height - 0.5f), Size(size.width - (from + 16.dp).toPx(), 1.dp.toPx())) } else Modifier).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(nowGlow).border(1.dp, nowRim, RoundedCornerShape(16.dp)).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { if (now && !art) Dancing(16.dp, p.accent) else T("$number", Type.item, color = p.faint) }
         if (art) Box { Art(t.art, Modifier.size(pic), RoundedCornerShape(13.dp), 200, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote); if (now) Box(Modifier.matchParentSize().clip(RoundedCornerShape(13.dp)).background(Color.Black.copy(0.5f)), contentAlignment = Alignment.Center) { Dancing() } }
         Spacer(Modifier.width(if (art || number == null) 13.dp else 6.dp))
@@ -499,7 +548,9 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
 @Composable
 fun Field(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector? = Icons.Rounded.Search, lines: Int = 1, secret: Boolean = false, focus: FocusRequester? = null, action: ImeAction = ImeAction.Search, end: (@Composable () -> Unit)? = null, onDone: () -> Unit = {}, onChange: (String) -> Unit) { val p = paint; var on by remember { mutableStateOf(false) }
     val fieldShape = RoundedCornerShape(if (lines == 1) 28.dp else 18.dp)
-    Row(modifier.heightIn(min = 52.dp).clip(fieldShape).background(p.high.part(0.82f)).reflectiveRim(fieldShape, p.dark).border(1.5.dp, if (on) p.accent else p.line, fieldShape).padding(start = 17.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Inline liquid glass field; the focus ring fades in on a spring instead of snapping.
+    val ring by animateColorAsState(if (on) p.accent else Color.Transparent, spring(0.9f, 520f), label = "fieldRing")
+    Row(modifier.heightIn(min = 52.dp).inlineGlass(fieldShape, 0.9f).border(1.5.dp, ring, fieldShape).padding(start = 17.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Ic(icon, 22.dp, p.soft); Spacer(Modifier.width(12.dp)) }
         BasicTextField(value, onChange, Modifier.weight(1f).padding(vertical = 14.dp).then(if (focus != null) Modifier.focusRequester(focus) else Modifier).onFocusChanged { on = it.isFocused }.semantics { contentDescription = hint }.onPreviewKeyEvent { if (it.key == Key.Enter && lines == 1) { if (it.type == KeyEventType.KeyDown) onDone(); true } else false }, singleLine = lines == 1, maxLines = lines, textStyle = LocalTextStyle.current.merge(Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)).copy(color = p.text), cursorBrush = SolidColor(p.accent),
             visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, keyboardOptions = KeyboardOptions(imeAction = if (lines == 1) action else ImeAction.Default), keyboardActions = KeyboardActions { onDone() }, decorationBox = { f -> Box { if (value.isEmpty()) T(hint, Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium), color = p.faint); f() } })
@@ -519,15 +570,17 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         drawRoundRect(p.text.copy(0.16f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h)); val a = x(middle ?: range.start); val b = x(value)
         drawRoundRect(p.accent, Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); val k = h * 0.95f + 2.dp.toPx(); val at = Offset(b.coerceIn(k, (size.width - k).coerceAtLeast(k)), y); drawCircle(Color.Black.copy(0.14f), k + 1.dp.toPx(), at + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, k, at)
     } }
-@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.68f, stiffness = 620f), label = "switch")
+@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 560f), label = "switch")
     Canvas(Modifier.size(50.dp, 29.dp)) { val k = x.coerceIn(0f, 1f)
-        drawRoundRect(lerp(p.text.copy(0.20f), p.accent, k), cornerRadius = CornerRadius(size.height))
-        drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(0.22f), Color.Transparent)), cornerRadius = CornerRadius(size.height))
+        // A glass track: translucent fill, top sheen, foot shade and a specular rim.
+        drawRoundRect(lerp(p.text.copy(0.16f), p.accent, k), cornerRadius = CornerRadius(size.height))
+        drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(0.24f), Color.Transparent, Color.Black.copy(0.08f))), cornerRadius = CornerRadius(size.height))
+        drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.50f else 0.95f), Color.White.copy(0.10f), Color.Black.copy(if (p.dark) 0.22f else 0.10f))), cornerRadius = CornerRadius(size.height), style = Stroke(1.dp.toPx()))
         // The thumb stretches a little while it travels, then settles round.
         val stretch = 1f + 0.22f * sin(k * PI.toFloat())
         val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2)
         drawCircle(Color.Black.copy(0.18f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.2f.dp.toPx()))
-        drawOval(Color.White, Offset(c.x - r * stretch, c.y - r), Size(r * 2 * stretch, r * 2))
+        drawOval(Brush.verticalGradient(listOf(Color.White, Color(0xFFE8E9EE)), c.y - r, c.y + r), Offset(c.x - r * stretch, c.y - r), Size(r * 2 * stretch, r * 2))
         if (k > 0.55f) { val a = ((k - 0.55f) / 0.45f).coerceIn(0f, 1f); val w = 1.9f.dp.toPx()
             drawLine(p.accent.copy(a), c + Offset(-3.6f.dp.toPx(), 0.2f.dp.toPx()), c + Offset(-1.1f.dp.toPx(), 2.8f.dp.toPx()), w, StrokeCap.Round)
             drawLine(p.accent.copy(a), c + Offset(-1.1f.dp.toPx(), 2.8f.dp.toPx()), c + Offset(3.8f.dp.toPx(), -2.8f.dp.toPx()), w, StrokeCap.Round) } } }
@@ -537,7 +590,7 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
 /** Grey shapes where the shelves will be. */
 @Composable fun Ghosts() { val p = paint; val still = LocalStill.current; val a = if (still) remember { mutableFloatStateOf(0.7f) } else rememberInfiniteTransition(label = "ghost").animateFloat(0.45f, 0.9f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "ghost"); val w = tile(); val s = side()
     Column(Modifier.graphicsLayer { alpha = a.value }.semantics { contentDescription = "Loading" }) { repeat(3) { Box(Modifier.padding(start = s, top = 26.dp, bottom = 14.dp).size(170.dp, 20.dp).clip(CircleShape).background(p.high)); Row(Modifier.wrapContentWidth(Alignment.Start, true).padding(start = s), horizontalArrangement = Arrangement.spacedBy(15.dp)) { repeat(10) { Box(Modifier.size(w).clip(RoundedCornerShape(20.dp)).background(p.high)) } } } } }
-@Composable fun Sorry(why: String, icon: ImageVector = Icons.Rounded.CloudOff, action: String? = "Try again", modifier: Modifier = Modifier, again: () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.size(84.dp).clip(CircleShape).background(paint.high), contentAlignment = Alignment.Center) { Ic(icon, 38.dp, paint.accent) }; Spacer(Modifier.height(18.dp)); T(why, Type.item, lines = 4, align = androidx.compose.ui.text.style.TextAlign.Center, color = paint.soft, modifier = Modifier.widthIn(max = 420.dp)); if (action != null) { Spacer(Modifier.height(18.dp)); Pill(action, onClick = again) } }
+@Composable fun Sorry(why: String, icon: ImageVector = Icons.Rounded.CloudOff, action: String? = "Try again", modifier: Modifier = Modifier, again: () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.size(84.dp).inlineGlass(CircleShape), contentAlignment = Alignment.Center) { Ic(icon, 38.dp, paint.accent) }; Spacer(Modifier.height(18.dp)); T(why, Type.item, lines = 4, align = androidx.compose.ui.text.style.TextAlign.Center, color = paint.soft, modifier = Modifier.widthIn(max = 420.dp)); if (action != null) { Spacer(Modifier.height(18.dp)); Pill(action, onClick = again) } }
 
 /** The colours of the song behind the page, drifting slowly. */
 /** A slow clock for backgrounds. It stands still with the music, and a few steps a second are enough for what moves this slowly. */
@@ -562,13 +615,13 @@ fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { v
         val e = Offset(size.width - c.x * 0.82f, size.height * 0.88f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.85f), 0.5f to p.second.copy(a * 0.42f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) }
     if (LocalForm.current == Form.Desk) Box(modifier.fillMaxSize().once(3, light)) else Canvas(modifier.fillMaxSize().thrift()) { light() } }
 
-/** Opaque base keeps the cast shadow outside the surface, including on light backgrounds. */
+/** A raised card of inline liquid glass: the page light shines through it, with the
+ *  same specular rim as the floating glass. It sits inside the captured page layer,
+ *  so it never samples that layer (see [inlineGlass]); glass off keeps the old
+ *  opaque pane. The soft shadow stays outside the surface. */
 @Composable
 internal fun Modifier.raisedCard(shape: Shape): Modifier {
     val p = paint
     val depth = if (LocalApp.current.light || p.pure) 0.dp else if (p.dark) 4.dp else 8.dp
-    return shadow(depth, shape, clip = false).clip(shape)
-        .background(if (p.dark) Color(0xFF1C1D21) else Color(0xFFF3F5FA))
-        .background(Brush.linearGradient(listOf(Color.White.copy(if (p.dark) .08f else .68f), Color.Transparent)))
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .18f else .96f), p.text.copy(.065f))), shape)
+    return shadow(depth, shape, clip = false).inlineGlass(shape)
 }

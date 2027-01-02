@@ -48,7 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 // How things move here: one small set of springs, so that everything feels cut from the same cloth.
 object Springs {
     /** A highlight on its way: the edge in front arrives first, the one behind catches up, and in between it stretches. */
-    val lead = spring<Float>(0.80f, 720f); val trail = spring<Float>(0.82f, 260f)
+    val lead = spring<Float>(0.82f, 680f); val trail = spring<Float>(0.84f, 300f)
     /** Letting go: one small overshoot. */
     val settle = spring<Float>(0.72f, 300f)
     /** Large panes. */
@@ -103,7 +103,7 @@ class Stretch(private val a: State<Float>, private val b: State<Float>) { val fr
 
 /** One of a few, side by side in a tray; a knob slides to the chosen one. */
 @Composable fun Segments(items: List<String>, chosen: Int, modifier: Modifier = Modifier, height: Dp = 40.dp, onPick: (Int) -> Unit) { val p = paint
-    Glider(items.size, chosen, modifier.height(height).clip(CircleShape).background(p.text.copy(if (p.dark) 0.08f else 0.07f)).padding(3.dp), radius = height * 0.5f - 3.dp, name = { items[it] }, onPick = onPick) { i, c -> T(items[i], Type.item.copy(fontSize = 13.5.sp), Modifier.padding(horizontal = 6.dp), c) } }
+    Glider(items.size, chosen, modifier.height(height).inlineGlass(CircleShape, 0.8f).padding(3.dp), radius = height * 0.5f - 3.dp, name = { items[it] }, onPick = onPick) { i, c -> T(items[i], Type.item.copy(fontSize = 13.5.sp), Modifier.padding(horizontal = 6.dp), c) } }
 
 /** A sweep of the hand across a page: [go] gets 1 for the next one and -1 for the one before, and says whether there is one. What scrolls sideways by itself keeps its own movement, and the page gives way a little under the finger. */
 fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = composed {
@@ -166,7 +166,7 @@ fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = comp
 /** A button that turns into its own progress: a circle, then a capsule that fills with the share written on it, then a tick. */
 @Composable fun Filling(share: Float, label: String, modifier: Modifier = Modifier, height: Dp = 48.dp) { val p = paint; val f = animateFloatAsState(share.coerceIn(0f, 1f), spring(1f, 90f), label = "filling"); val sweep = if (LocalStill.current) remember { mutableFloatStateOf(0.4f) } else rememberInfiniteTransition(label = "sweep").animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "sweep")
     val words = @Composable { c: Color -> Row(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterVertically) { if (label.isNotEmpty()) { T(label, Type.item, color = c); Spacer(Modifier.width(8.dp)) }; Rolling("${(share * 100).toInt().coerceIn(0, 100)}%", Type.item, c.copy(if (label.isEmpty()) 1f else 0.85f)) } }
-    Box(modifier.height(height).clip(CircleShape).background(p.text.copy(0.12f)).semantics(true) { contentDescription = "$label ${(share * 100).toInt()} percent"; progressBarRangeInfo = ProgressBarRangeInfo(share.coerceIn(0f, 1f), 0f..1f) }) {
+    Box(modifier.height(height).inlineGlass(CircleShape, 0.8f).semantics(true) { contentDescription = "$label ${(share * 100).toInt()} percent"; progressBarRangeInfo = ProgressBarRangeInfo(share.coerceIn(0f, 1f), 0f..1f) }) {
         words(p.text)
         // The words change colour exactly where the colour has reached them.
         Box(Modifier.fillMaxSize().drawWithContent { val x = size.width * f.value; clipRect(right = x) { drawRect(p.accent); val w = size.width * 0.3f; val s = sweep.value * size.width; drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(0.28f), Color.Transparent), s - w, s + w)); this@drawWithContent.drawContent() } }) { words(p.onAccent) } } }
@@ -183,15 +183,15 @@ fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = comp
     val share = if (ids.isEmpty()) 0f else { val n = have + coming.size; if (n == 0) 0f else (have + coming.sumOf { it.progress.toDouble() }.toFloat()) / n }
     val w by animateDpAsState(if (busy) 116.dp else 48.dp, spring(0.72f, 320f), label = "save")
     Box(Modifier.size(w, 48.dp).tap(CircleShape, sink = 0.92f, label = if (all) "On this device" else if (busy) "Downloading" else "Download") { if (busy) menu(Menu.Loads) else app.downloads.add(tracks) }, contentAlignment = Alignment.Center) {
-        AnimatedContent(if (busy) 1 else if (all) 2 else 0, transitionSpec = { (fadeIn(tween(200)) + scaleIn(Springs.settle, 0.7f)) togetherWith fadeOut(tween(120)) using null }, label = "save") { s -> when (s) { 1 -> Filling(share, "", Modifier.fillMaxWidth()); 2 -> Box(Modifier.size(48.dp).clip(CircleShape).background(p.accent.copy(0.18f)), contentAlignment = Alignment.Center) { Tick(26.dp, p.accent) }; else -> Box(Modifier.size(48.dp).clip(CircleShape).background(p.high), contentAlignment = Alignment.Center) { LoadMark(22.dp, p.text) } } } } }
+        AnimatedContent(if (busy) 1 else if (all) 2 else 0, transitionSpec = { (fadeIn(tween(200)) + scaleIn(Springs.settle, 0.7f)) togetherWith fadeOut(tween(120)) using null }, label = "save") { s -> when (s) { 1 -> Filling(share, "", Modifier.fillMaxWidth()); 2 -> Box(Modifier.size(48.dp).clip(CircleShape).background(p.accent.copy(0.18f)), contentAlignment = Alignment.Center) { Tick(26.dp, p.accent) }; else -> Box(Modifier.size(48.dp).inlineGlass(CircleShape, 0.85f), contentAlignment = Alignment.Center) { LoadMark(22.dp, p.text) } } } } }
 
 /** News from the app in one small pill at the top. It changes its shape to fit what it says: a message, a song on its way, a tick. */
 @Composable fun BoxScope.Island(app: Bbm) { val words = app.toasts.lastOrNull(); val job = app.downloads.jobs.firstOrNull { it.failed == null }; val count = app.downloads.jobs.count { it.failed == null }; val done = app.downloads.done
     val kind = when { words != null -> "say:${words.first}"; done != null -> "done:${done.id}"; else -> "" }; val menu = LocalMenu.current
     val dark = Color(if (paint.dark) 0xFF2A2B31 else 0xFF15161A); val g = paint.glow.let { readable(it, dark, 4f) }
-    AnimatedVisibility(kind.isNotEmpty(), Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp, start = 20.dp, end = 20.dp), enter = fadeIn(tween(120)) + scaleIn(spring(0.7f, 420f), 0.6f, TransformOrigin(0.5f, 0f)) + slideInVertically(spring(0.75f, 420f)) { -it }, exit = fadeOut(tween(180)) + scaleOut(tween(200), 0.7f, TransformOrigin(0.5f, 0f)) + slideOutVertically(tween(220)) { -it }) {
+    AnimatedVisibility(kind.isNotEmpty(), Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp, start = 20.dp, end = 20.dp), enter = fadeIn(tween(140)) + scaleIn(spring(0.72f, 400f), 0.6f, TransformOrigin(0.5f, 0f)) + slideInVertically(spring(0.78f, 400f)) { -it }, exit = fadeOut(tween(160)) + scaleOut(spring(1f, 520f), 0.7f, TransformOrigin(0.5f, 0f)) + slideOutVertically(spring(1f, 520f)) { -it }) {
         var last by remember { mutableStateOf(kind) }; if (kind.isNotEmpty()) last = kind; val said = remember { mutableStateOf("") }; words?.let { said.value = it.second }
-        Box(Modifier.shadow(18.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(dark).border(1.dp, Color.White.copy(0.10f), RoundedCornerShape(26.dp)).then(if (last.startsWith("done")) Modifier.tap(RoundedCornerShape(26.dp), label = "Downloads") { menu(Menu.Loads) } else Modifier)) {
+        Box(Modifier.shadow(18.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(dark.copy(alpha = 0.80f)).background(Brush.verticalGradient(listOf(Color.White.copy(0.14f), Color.Transparent, Color.Black.copy(0.10f)))).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.45f), Color.White.copy(0.08f), Color.Black.copy(0.25f))), RoundedCornerShape(26.dp)).then(if (last.startsWith("done")) Modifier.tap(RoundedCornerShape(26.dp), label = "Downloads") { menu(Menu.Loads) } else Modifier)) {
             AnimatedContent(last, contentAlignment = Alignment.Center, transitionSpec = { (fadeIn(tween(260, 70)) + scaleIn(spring(0.8f, 380f), 0.9f)) togetherWith fadeOut(tween(110)) using SizeTransform(false) { _, _ -> spring(0.74f, 330f) } }, label = "island") { k -> when {
                 k.startsWith("say") -> Box(Modifier.widthIn(max = 420.dp).padding(horizontal = 20.dp, vertical = 13.dp)) { T(said.value, Type.item.copy(fontSize = 14.sp), color = Color.White, lines = 3) }
                 else -> { val fin = k.startsWith("done"); val t = remember { if (fin) done else job?.track }; Row(Modifier.widthIn(max = 400.dp).fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) { Art(t?.art, Modifier.size(44.dp), RoundedCornerShape(16.dp), 160); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { T(t?.title.orEmpty(), Type.item, color = Color.White); T(if (fin) "On this device" else if (count > 1) "Downloading • ${count - 1} more" else "Downloading", Type.small, color = Color.White.copy(0.7f)) }; Spacer(Modifier.width(12.dp))

@@ -91,7 +91,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                             .clip(RoundedCornerShape(18.dp)).background(p.accent).padding(vertical = 13.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Ic(Icons.Rounded.IosShare, 19.dp, Color.White); Spacer(Modifier.width(8.dp)); T("Share QR", Type.item, color = Color.White) }
                         Row(Modifier.weight(1f).tap(RoundedCornerShape(18.dp), sink = 0.97f, label = "Copy Instagram link") { app.platform.copy(INSTAGRAM_URL); app.say("Instagram link copied") }
-                            .clip(RoundedCornerShape(18.dp)).background(p.panel.part(0.85f)).border(1.dp, p.line, RoundedCornerShape(18.dp)).padding(vertical = 13.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            .inlineGlass(RoundedCornerShape(18.dp), 0.9f).padding(vertical = 13.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Ic(Icons.Rounded.Link, 19.dp, p.accent); Spacer(Modifier.width(8.dp)); T("Copy link", Type.item) } } } }
             Rows(Modifier.fillMaxSize(), contentPadding = pads(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { PageTop("About") }
