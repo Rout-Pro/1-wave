@@ -231,7 +231,6 @@ sealed interface Page {
     data object Licences : Page
     data object About : Page
     data object Room : Page
-    data object Extras : Page
     data class ImportPage(val link: String = "") : Page
 }
 val Tabs = listOf(Page.Home, Page.Explore, Page.Mine)
