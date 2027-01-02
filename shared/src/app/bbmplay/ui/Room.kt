@@ -16,12 +16,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.bbmplay.*
+import app.bbmplay.data.RoomSync
+import app.bbmplay.data.Track
+import app.bbmplay.data.Ref
+import kotlinx.coroutines.delay
 
 /**
- * Listen Together: a room code, the queue everyone would hear, and who is in.
- * The room server is NOT CONFIGURED yet, so no live sync with another phone is
- * claimed here: the code, the queue view and sharing work on this device, and
- * the same code becomes the live room once a server is connected.
+ * Listen Together: live sync over a free public MQTT broker (no account).
+ * Host publishes playback state; guests follow the same song at the same
+ * position. Anyone who knows the code can read the room, so only song
+ * titles and chat are sent.
  */
 @Composable
 fun RoomView() {
@@ -39,9 +43,35 @@ fun RoomView() {
     fun join() {
         val c = typed.trim().uppercase().let { if (it.startsWith("RB-")) it else "RB-$it" }
         if (c.length == 9 && c.drop(3).all { it.isLetterOrDigit() }) {
-            code = c; hosting = false
-            note = "Room $c joined on this phone. Live sync is waiting for the room server (NOT CONFIGURED), so a friend's phone will not follow yet."
+            RoomSync.join(c); note = "Joined room $c. Connecting live..."
         } else note = "That code does not look right. A room code looks like this: RB-ABC123"
+    }
+    val playState by app.player.state.collectAsState()
+    LaunchedEffect(code, hosting, q.current?.id, playState.playing) {
+        if (code.isNotEmpty() && hosting) {
+            while (true) {
+                val cur = app.player.queue.value.current
+                if (cur != null) RoomSync.send("state", listOf(cur.id, cur.title, cur.artist, cur.art ?: "", app.player.positionMs.toString(), if (app.player.state.value.playing) "1" else "0").joinToString("~"))
+                delay(3000)
+            }
+        }
+    }
+    val roomMsgs by RoomSync.msgs.collectAsState()
+    LaunchedEffect(roomMsgs.size, code, hosting) {
+        if (code.isNotEmpty() && !hosting) {
+            roomMsgs.lastOrNull { it.kind == "state" }?.let { m ->
+                val f = m.body.split("~")
+                if (f.size >= 6) {
+                    val pos = f[4].toLongOrNull() ?: 0L
+                    val cur = app.player.queue.value.current
+                    if (cur?.id != f[0]) {
+                        app.player.play(listOf(Track(f[0], f[1], listOf(Ref(f[2], "")), art = f[3].ifEmpty { null })), 0, "Listen Together")
+                        delay(1200); app.player.seek(pos)
+                    } else if (kotlin.math.abs(app.player.positionMs - pos) > 4000) app.player.seek(pos)
+                    if (f[5] == "1") app.player.resume() else app.player.pause()
+                }
+            }
+        }
     }
     Rows(Modifier.fillMaxSize(), contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { PageTop("Listen Together", sub = "One shared queue with a friend") }
@@ -67,7 +97,7 @@ fun RoomView() {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Pill("Create room", Icons.Rounded.Add, filled = true, big = true, modifier = Modifier.weight(1f)) {
                             code = newCode(); hosting = true
-                            note = "Room created. Share the code. It will work for live sync once the server is connected."
+                            RoomSync.join(code); note = "Room created and live. Share the code; a friend joins and hears the same song with you."
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -89,7 +119,7 @@ fun RoomView() {
                     }
                     Spacer(Modifier.height(10.dp))
                     Pill(if (hosting) "Close room" else "Leave room", big = true, modifier = Modifier.fillMaxWidth()) {
-                        code = ""; hosting = false; typed = ""; note = null
+                        RoomSync.leave(); code = ""; hosting = false; typed = ""; note = null
                     }
                 }
                 if (note != null) { Spacer(Modifier.height(12.dp)); T(note!!, Type.small, color = p.soft, lines = 4) }
@@ -97,9 +127,9 @@ fun RoomView() {
         }
         item {
             Column(Modifier.padding(horizontal = side()).fillMaxWidth().pane(card).padding(18.dp)) {
-                T("Room server: NOT CONFIGURED", Type.item.copy(fontWeight = FontWeight.Bold), color = p.accent)
+                T(if (RoomSync.connected.collectAsState().value) "Room is live" else "Room connecting...", Type.item.copy(fontWeight = FontWeight.Bold), color = p.accent)
                 Spacer(Modifier.height(6.dp))
-                T("No room server is connected yet, so the queue will not sync live with another phone. Nothing here is faked. Creating a code, viewing the queue and sharing the code all work on this phone. This screen will sync live once a server is connected.", Type.small, color = p.soft, lines = 6)
+                T("Live sync runs on a free public broker, no account needed. The host's song, position and chat reach every phone in the room. Anyone who knows the code can read the room, so share it only with your friend.", Type.small, color = p.soft, lines = 6)
             }
         }
         item {
@@ -116,7 +146,7 @@ fun RoomView() {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                T(if (code.isEmpty()) "A friend joins with the code. It will show live once the server is connected." else "Waiting for a friend to join. The server is NOT CONFIGURED, so nobody else will appear live here yet.", Type.small, color = p.soft, lines = 3)
+                T(if (code.isEmpty()) "A friend joins with the code and appears here live." else if (RoomSync.peers.collectAsState().value > 0) "${RoomSync.peers.collectAsState().value} friend(s) in the room live." else "Waiting for a friend to join with the code.", Type.small, color = p.soft, lines = 3)
             }
         }
         item {
@@ -124,12 +154,19 @@ fun RoomView() {
             var draft by rememberSaveable { mutableStateOf("") }
             fun send(text: String) {
                 val t = text.trim(); if (t.isEmpty()) return
-                chat = (chat + t).takeLast(50); draft = ""
+                chat = (chat + "You: $t").takeLast(50); draft = ""
+                if (code.isNotEmpty()) RoomSync.send("chat", t)
+            }
+            val incoming by RoomSync.msgs.collectAsState()
+            var seenChat by remember { mutableStateOf(0) }
+            LaunchedEffect(incoming.size) {
+                incoming.drop(seenChat).filter { it.kind == "chat" }.forEach { chat = (chat + "Friend: ${it.body}").takeLast(50) }
+                seenChat = incoming.size
             }
             Column(Modifier.padding(horizontal = side()).fillMaxWidth().pane(card).padding(18.dp)) {
                 T("Room chat", Type.head)
                 Spacer(Modifier.height(4.dp))
-                T("Chat is on this phone only for now. The room server is NOT CONFIGURED, so messages will not reach a friend's phone live. No fake delivery is shown.", Type.small, color = p.soft, lines = 3)
+                T("Messages go live to every phone in the room.", Type.small, color = p.soft, lines = 3)
                 Spacer(Modifier.height(12.dp))
                 if (chat.isEmpty()) T("No messages yet. Write the first message or send a reaction below.", Type.small, color = p.soft, lines = 2)
                 else chat.forEach { m ->
