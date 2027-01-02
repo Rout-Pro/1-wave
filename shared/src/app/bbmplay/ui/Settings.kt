@@ -237,7 +237,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 }
             }
             if (part == "Room") {
-                item { Group("Listen Together", "Room server: NOT CONFIGURED. Live sync with another phone is not available yet; the code and queue work on this phone.") { Go("Open Listen Together room", "Create a room, share the code, and watch the queue with a friend", Icons.Rounded.Groups) { app.nav.go(Page.Room) } } }
+                item { Group("Listen Together", "Live room on a free public broker. A friend joins with the code and hears the same song with you.") { Go("Open Listen Together room", "Create a room, share the code, and watch the queue with a friend", Icons.Rounded.Groups) { app.nav.go(Page.Room) } } }
             }
             item { FeatureCards(part) }
             if (part == "Backup") {
