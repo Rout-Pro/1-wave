@@ -318,7 +318,7 @@ internal fun PlaylistCoverCard(app: Bbm, d: LibraryData) {
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Naya design", Icons.Rounded.Refresh, big = true, modifier = Modifier.weight(1f)) { roll++ }
+                Pill("New design", Icons.Rounded.Refresh, big = true, modifier = Modifier.weight(1f)) { roll++ }
                 Pill("Share cover", Icons.Rounded.IosShare, filled = true, big = true, modifier = Modifier.weight(1f)) {
                     val bmp = ImageBitmap(900, 900)
                     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(bmp), Size(900f, 900f)) {

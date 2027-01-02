@@ -278,6 +278,32 @@ class Droid(private val c: Context) : Platform, CarOptions {
         }.getOrDefault(false)
         if (!sent) share(title, text)
     }
+    override fun shareQrText(title: String, link: String, text: String) {
+        val sent = runCatching {
+            val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(link, com.google.zxing.BarcodeFormat.QR_CODE, 900, 900)
+            val bmp = android.graphics.Bitmap.createBitmap(900, 900, android.graphics.Bitmap.Config.ARGB_8888)
+            for (x in 0 until 900) for (y in 0 until 900)
+                bmp.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+            val dir = File(c.cacheDir, "share").apply { mkdirs() }
+            val file = File(dir, "rbeat-playlist-qr.png")
+            file.outputStream().use { out -> bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out) }
+            val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", file)
+            val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, text)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            go(Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }.getOrDefault(false)
+        if (!sent) share(title, text)
+    }
+    override fun setWallpaper(bitmap: androidx.compose.ui.graphics.ImageBitmap): Boolean = runCatching {
+        android.app.WallpaperManager.getInstance(c).setBitmap(bitmap.asAndroidBitmap()); true
+    }.getOrDefault(false)
+    override fun setSongAlarm(hour: Int, minute: Int, label: String): Boolean = go(
+        Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+            .putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+            .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute)
+            .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+            .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false))
     override fun pinWidget(): Boolean = runCatching {
         val m = android.appwidget.AppWidgetManager.getInstance(c)
         m.isRequestPinAppWidgetSupported &&

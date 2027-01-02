@@ -54,6 +54,12 @@ interface Platform {
     fun qrImage(): androidx.compose.ui.graphics.ImageBitmap? = null
     /** Shares the QR picture itself with its link; falls back to sharing the link. */
     fun shareQr(title: String, text: String) = share(title, text)
+    /** Share a QR code that carries [link], with [text] beside it. */
+    fun shareQrText(title: String, link: String, text: String) = share(title, text)
+    /** Set a picture as the phone wallpaper; false where the system refuses. */
+    fun setWallpaper(bitmap: androidx.compose.ui.graphics.ImageBitmap): Boolean = false
+    /** Open the clock app with an alarm ready; false where there is no clock app. */
+    fun setSongAlarm(hour: Int, minute: Int, label: String): Boolean = false
     fun copy(text: String)
     fun pickText(done: (String) -> Unit)
     fun saveText(name: String, text: String, done: (Boolean) -> Unit)

@@ -79,6 +79,12 @@ internal val ToolDefs = listOf(
     ToolDef("widget", "App", "Widget Pro", Icons.Rounded.PictureInPictureAlt, "Home-screen player"),
     ToolDef("glass", "Look", "Glass Theme Studio", Icons.Rounded.Contrast, "Glass colour and tint"),
     ToolDef("carmode", "Car", "Car Mode Pro", Icons.Rounded.DirectionsCar, "Big driving controls"),
+    ToolDef("statuscard", "Player", "Status Song Card", Icons.Rounded.IosShare, "Poster for status and story"),
+    ToolDef("storylyrics", "Player", "Story Lyrics Video", Icons.Rounded.Movie, "Lyrics story preview"),
+    ToolDef("playlistqr", "Music", "Playlist QR Share", Icons.Rounded.QrCode2, "QR for your playlist"),
+    ToolDef("wallpaper", "Look", "Song Wallpaper Live", Icons.Rounded.Wallpaper, "Song poster wallpaper"),
+    ToolDef("alarm", "App", "Smart Alarm Song", Icons.Rounded.Alarm, "Wake up to a song"),
+    ToolDef("offlinelyrics", "Lyrics", "Offline Lyrics Pack", Icons.Rounded.Lyrics, "Lyrics without internet"),
 )
 
 /** Icon grid of tools for one Settings section; tapping opens that tool's own page. */
@@ -418,6 +424,12 @@ fun FeatureCards(section: String, only: String? = null) {
         if (section == "Player" && show("moodroom")) { MoodRoomCard(app, d) }
         if (section == "Car" && show("carmode")) { CarModeCard(app) }
         if (section == "Player" && show("voice")) { VoiceRequestCard(app) }
+        if (section == "Player" && show("statuscard")) { StatusSongCard(app, d) }
+        if (section == "Player" && show("storylyrics")) { StoryLyricsCard(app, d) }
+        if (section == "Music" && show("playlistqr")) { PlaylistQrCard(app, d) }
+        if (section == "Look" && show("wallpaper")) { SongWallpaperCard(app, d) }
+        if (section == "App" && show("alarm")) { SmartAlarmCard(app, d) }
+        if (section == "Lyrics" && show("offlinelyrics")) { OfflineLyricsCard(app, d) }
 
         if (section == "Look" && show("glass")) { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass colour and tint are in your hands. The tint is capped so the dock pill never turns opaque; the background stays softly blurred inside it.") {
             val hues = listOf("Violet" to 0xFF8B5CF6, "Pink" to 0xFFDB2777, "Cyan" to 0xFF06B6D4, "Amber" to 0xFFF59E0B, "Green" to 0xFF10B981, "Blue" to 0xFF3B82F6, "Red" to 0xFFEF4444, "Teal" to 0xFF14B8A6, "Gold" to 0xFFD4A017)

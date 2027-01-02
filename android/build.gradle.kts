@@ -84,6 +84,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
     implementation(libs.okhttp)
+    implementation(libs.zxing.core)
     implementation(libs.okhttp.doh)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
