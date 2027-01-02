@@ -64,30 +64,28 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Car" -> "Android Auto and playback"
         "Music" -> "Region, discovery and servers"
         "Room" -> "Listen Together with a friend"
-        "Extras" -> "Pro Studio, 3D spatial position, DJ, glass, sleep, wrapped"
         "Network" -> "DNS and hostname privacy"
         "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
         else -> "Version and automatic updates"
     }
     private val keywords get() = when (id) {
-        "Look" -> "light dark black amoled color glass touch like accent effects typography typeface family figtree inter serif sans monospace sound vibration haptic click awaz kampan room dost saath listen together party"
-        "Player" -> "cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
+        "Look" -> "glass theme tint hue light dark black amoled color glass touch like accent effects typography typeface family figtree inter serif sans monospace sound vibration haptic click awaz kampan room dost saath listen together party"
+        "Player" -> "ai dj karaoke visualizer gesture album theme dj voice mood room voice request cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
         "Lyrics" -> "Hinglish Hindi Punjabi Urdu script sync words notification font delay"
-        "Sound" -> "app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
+        "Sound" -> "3d spatial orbit head tracking position bass eq graph mastering studio crossfade gapless concert headphone tuning app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
-        "Music" -> "country recommendations region charts radio explicit covers playlists import spotify navidrome subsonic"
+        "Music" -> "offline playlist smart shuffle queue playlist cover listening stats wrapped country recommendations region charts radio explicit covers playlists import spotify navidrome subsonic"
         "Room" -> "room listen together dost saath party group code join host queue sync chat message reaction"
-        "Extras" -> "extras pro studio parametric eq compressor reverb pitch tempo vocal remover 3d spatial orbit head tracking position direction manual pad left right above below behind front corner centre center bass direction elevation motion engine preset stage cinema ai dj energy crossfade beat glass theme tint hue offline playlist concert live crowd headphone tuning sleep sound rain baarish wind ocean fire wrapped film god level sab features gesture player double tap album art theme rang listening stats history smart queue bass boost gapless bina gap dj voice host mastering studio master eq graph mood room car mode voice request bolke gaana mood party romantic workout sad focus chat venue stadium club bluetooth dac preset film share"
         "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
-        "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
+        "Downloads" -> "smart download offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"
-        else -> "install background download check"
+        else -> "widget sleep sounds install background download check"
     }
     val group get() = when (id) {
         "Look", "Player", "Lyrics" -> "Appearance and player"
         "Car", "Sound" -> "Playback"
-        "Music", "Downloads", "Room", "Extras" -> "Music and library"
+        "Music", "Downloads", "Room" -> "Music and library"
         "Network", "Backup" -> "Network and privacy"
         else -> "App updates"
     }
@@ -130,7 +128,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
     val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country) }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
-        Subject("Room", "Listen Together", Icons.Rounded.Groups), Subject("Extras", "R Beat Extras", Icons.Rounded.Bolt), Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
+        Subject("Room", "Listen Together", Icons.Rounded.Groups), Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
     @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier, radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
@@ -238,12 +236,10 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                     }
                 }
             }
-            if (part == "Extras") {
-                item { Group("R Beat Extras", "Pro Studio, 3D Spatial, AI DJ, Glass Theme, Offline Playlist, Concert Live, Headphone Tuning, Sleep Sounds and Wrapped Film, all in one place") { Go("Open R Beat Extras", "Every premium feature, with its honest limit on each card", Icons.Rounded.Bolt) { app.nav.go(Page.Extras) } } }
-            }
             if (part == "Room") {
                 item { Group("Listen Together", "Room server: NOT CONFIGURED. Live sync with another phone is not available yet; the code and queue work on this phone.") { Go("Open Listen Together room", "Create a room, share the code, and watch the queue with a friend", Icons.Rounded.Groups) { app.nav.go(Page.Room) } } }
             }
+            item { FeatureCards(part) }
             if (part == "Backup") {
                 item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("R Beat backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't an R Beat backup") } } } }  } }
             }
