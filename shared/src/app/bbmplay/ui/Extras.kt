@@ -344,6 +344,12 @@ fun ExtrasView() {
         item { SmartQueueCard(app, d) }
         item { BassBoostCard(app, d) }
         item { GaplessCard(app, d) }
+        item { DjVoiceCard(app) }
+        item { MasteringCard(app, d) }
+        item { EqGraphCard(app, d) }
+        item { MoodRoomCard(app, d) }
+        item { CarModeCard(app) }
+        item { VoiceRequestCard(app) }
 
         item { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass colour and tint are in your hands. The tint is capped so the dock pill never turns opaque; the background stays softly blurred inside it.") {
             val hues = listOf("Violet" to 0xFF8B5CF6, "Pink" to 0xFFDB2777, "Cyan" to 0xFF06B6D4, "Amber" to 0xFFF59E0B, "Green" to 0xFF10B981, "Blue" to 0xFF3B82F6, "Red" to 0xFFEF4444, "Teal" to 0xFF14B8A6, "Gold" to 0xFFD4A017)

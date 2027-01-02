@@ -59,6 +59,8 @@ interface Platform {
     fun saveText(name: String, text: String, done: (Boolean) -> Unit)
     fun pickFolder(done: (String) -> Unit) {}
     fun listen(done: (String) -> Unit) {}
+    /** Speak a line out loud (AI DJ Voice); false where no voice engine exists. */
+    fun speak(text: String): Boolean = false
     /** The music files on this device. */
     suspend fun ownMusic(folders: List<String>): List<Track>
     /** Puts a finished song where the user keeps music, with its names and picture inside; returns the place. */

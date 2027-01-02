@@ -294,6 +294,16 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override fun badge() = android.graphics.BitmapFactory.decodeResource(c.resources, R.raw.badge).apply { setHasMipMap(true) }.asImageBitmap()
     override fun hasArt(t: Track): Boolean { val a = t.art ?: return false; if (!a.startsWith("content:")) return true; return runCatching { if (Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(Uri.parse(a), android.util.Size(64, 64), null).recycle() else c.contentResolver.openInputStream(Uri.parse(a))!!.close() }.isSuccess }
     override fun listen(done: (String) -> Unit) { activity?.hear(done) }
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ttsReady = false
+    override fun speak(text: String): Boolean {
+        val engine = tts ?: android.speech.tts.TextToSpeech(c) { status ->
+            ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS
+            if (ttsReady) tts?.language = java.util.Locale.getDefault()
+        }.also { tts = it }
+        if (!ttsReady) { (c as? BbmApplication)?.bbm?.say("Voice is warming up, tap again in a moment"); return true }
+        return engine.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "rbeat-dj") == android.speech.tts.TextToSpeech.SUCCESS
+    }
     // Own haptic + own click: performHapticFeedback/playSoundEffect silently do nothing
     // when the phone's system haptic/touch-sound settings are off, which is why taps felt
     // dead. The Vibrator (VIBRATE permission is declared) and a synthesized soft click
