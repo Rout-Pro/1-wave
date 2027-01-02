@@ -47,14 +47,83 @@ internal fun moodScore(t: Track, mood: Int, plays: Map<String, Int>, likedIds: S
     return hits * 12 + (plays[t.id] ?: 0) * 2 + if (t.id in likedIds) 5 else 0
 }
 
+
+/** Every tool/customize feature: its own icon in Settings and its own page when opened. */
+internal class ToolDef(val id: String, val section: String, val title: String, val icon: ImageVector, val about: String)
+internal val ToolDefs = listOf(
+    ToolDef("spatial", "Sound", "3D Spatial Pro", Icons.Rounded.Sensors, "Position, orbit and rooms"),
+    ToolDef("studio", "Sound", "Pro Studio", Icons.Rounded.Tune, "EQ, pitch and tempo"),
+    ToolDef("eqgraph", "Sound", "Pro EQ Graph", Icons.Rounded.GraphicEq, "Drag the curve"),
+    ToolDef("mastering", "Sound", "Studio Mastering", Icons.Rounded.AutoFixHigh, "Clean, warm, punchy"),
+    ToolDef("crossfade", "Sound", "Smart Crossfade Pro", Icons.Rounded.SwapHoriz, "Beat-match transitions"),
+    ToolDef("gapless", "Sound", "Gapless Playback", Icons.Rounded.AllInclusive, "No gap between songs"),
+    ToolDef("bass", "Sound", "Bass Boost Pro", Icons.Rounded.Speaker, "Low-end power"),
+    ToolDef("headphone", "Sound", "Headphone Tuning", Icons.Rounded.Headphones, "Output profiles"),
+    ToolDef("concert", "Sound", "Concert Live", Icons.Rounded.Stadium, "Hall and crowd"),
+    ToolDef("aidj", "Player", "AI DJ Pro", Icons.Rounded.Album, "A set from your taste"),
+    ToolDef("djvoice", "Player", "AI DJ Voice", Icons.Rounded.Mic, "Spoken intros"),
+    ToolDef("karaoke", "Player", "Lyrics Karaoke", Icons.Rounded.Lyrics, "Sing along, glowing words"),
+    ToolDef("visualizer", "Player", "Visualizer Pro", Icons.Rounded.GraphicEq, "Bars, wave and ring"),
+    ToolDef("gesture", "Player", "Gesture Player", Icons.Rounded.Speed, "Double-tap seek"),
+    ToolDef("albumtheme", "Player", "Album Art Theme", Icons.Rounded.Contrast, "Colours from the cover"),
+    ToolDef("moodroom", "Player", "Mood Room", Icons.Rounded.NightsStay, "Mood sound and songs"),
+    ToolDef("voice", "Player", "Voice Request", Icons.Rounded.RecordVoiceOver, "Say a song name"),
+    ToolDef("offlinepl", "Music", "Offline AI Playlist", Icons.Rounded.DownloadForOffline, "Mood without internet"),
+    ToolDef("smartshuffle", "Music", "Smart Shuffle Pro", Icons.Rounded.Shuffle, "Shuffle that learns"),
+    ToolDef("smartqueue", "Music", "Smart Queue", Icons.AutoMirrored.Rounded.QueueMusic, "Queue that fills itself"),
+    ToolDef("cover", "Music", "Playlist Cover Studio", Icons.Rounded.Album, "Make playlist art"),
+    ToolDef("stats", "Music", "Listening Stats", Icons.Rounded.Insights, "Your listening in numbers"),
+    ToolDef("wrapped", "Music", "Wrapped Film", Icons.Rounded.Movie, "Your history as a film"),
+    ToolDef("smartdl", "Downloads", "Offline Smart Download", Icons.Rounded.DownloadForOffline, "Favourites, kept offline"),
+    ToolDef("sleep", "App", "Sleep Sound Studio", Icons.Rounded.Bedtime, "Rain, ocean and timers"),
+    ToolDef("widget", "App", "Widget Pro", Icons.Rounded.PictureInPictureAlt, "Home-screen player"),
+    ToolDef("glass", "Look", "Glass Theme Studio", Icons.Rounded.Contrast, "Glass colour and tint"),
+    ToolDef("carmode", "Car", "Car Mode Pro", Icons.Rounded.DirectionsCar, "Big driving controls"),
+)
+
+/** Icon grid of tools for one Settings section; tapping opens that tool's own page. */
 @Composable
-fun FeatureCards(section: String) {
+fun ToolGrid(section: String, open: (ToolDef) -> Unit) {
+    val tools = remember(section) { ToolDefs.filter { it.section == section } }
+    if (tools.isEmpty()) return
+    val p = paint
+    Column(Modifier.padding(horizontal = side()).fillMaxWidth()) {
+        T("Tools", Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp), p.soft)
+        tools.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { t ->
+                    val sh = RoundedCornerShape(22.dp)
+                    Column(
+                        Modifier.weight(1f).tap(sh, sink = 0.96f, label = t.title) { open(t) }
+                            .inlineGlass(sh, 0.85f).padding(horizontal = 10.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFDB2777)))),
+                            contentAlignment = Alignment.Center) { Ic(t.icon, 24.dp, Color.White) }
+                        Spacer(Modifier.height(9.dp))
+                        T(t.title, Type.small.copy(fontWeight = FontWeight.SemiBold), lines = 2,
+                            align = androidx.compose.ui.text.style.TextAlign.Center)
+                        T(t.about, Type.tag, color = p.soft, lines = 2,
+                            align = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+fun FeatureCards(section: String, only: String? = null) {
+    fun show(id: String) = only == null || only == id
     val app = LocalApp.current; val p = paint
     val d by app.library.data.collectAsState(); val s = d.sound
     fun set(f: (SoundSettings) -> SoundSettings) = app.library.sound { f(it.copy(on = true)) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
-        if (section == "Player") { ExtraCard(Icons.Rounded.Album, "AI DJ Pro", "The set is built from mood keywords and your taste in plays and likes. Energy is taste-based, not BPM analysis.") {
+        if (section == "Player" && show("aidj")) { ExtraCard(Icons.Rounded.Album, "AI DJ Pro", "The set is built from mood keywords and your taste in plays and likes. Energy is taste-based, not BPM analysis.") {
             var mood by remember { mutableStateOf(0) }
             var arc by remember { mutableStateOf(1) }
             Choice("Mood", MoodWords.map { it.first }, mood) { mood = it }
@@ -85,7 +154,7 @@ fun FeatureCards(section: String) {
             }
         } }
 
-        if (section == "Sound") { ExtraCard(Icons.Rounded.Sensors, "3D Spatial Pro", "Orbit, width, rooms and a manual position engine run on real DSP. Direction is an approximation and works best on headphones; a phone speaker cannot place sound in real 3D space. Head-tracking uses phone rotation, not earbud tracking.") {
+        if (section == "Sound" && show("spatial")) { ExtraCard(Icons.Rounded.Sensors, "3D Spatial Pro", "Orbit, width, rooms and a manual position engine run on real DSP. Direction is an approximation and works best on headphones; a phone speaker cannot place sound in real 3D space. Head-tracking uses phone rotation, not earbud tracking.") {
             var preset by remember { mutableStateOf(0) }
             Choice("Spatial preset", listOf("Orbit 8D", "Stage", "Cinema"), preset) { i ->
                 preset = i
@@ -132,7 +201,7 @@ fun FeatureCards(section: String) {
             }
         } }
 
-        if (section == "Sound") { ExtraCard(Icons.Rounded.Tune, "Pro Studio", "Parametric EQ, compressor and limiter, reverb, pitch and tempo. The vocal remover is approximate, not studio stems.") {
+        if (section == "Sound" && show("studio")) { ExtraCard(Icons.Rounded.Tune, "Pro Studio", "Parametric EQ, compressor and limiter, reverb, pitch and tempo. The vocal remover is approximate, not studio stems.") {
             var preset by remember { mutableStateOf(0) }
             Choice("Studio preset", listOf("Flat", "Vocal+", "Bass+", "Bright", "Warm"), preset) { i ->
                 preset = i
@@ -163,7 +232,7 @@ fun FeatureCards(section: String) {
             Pill("Studio reset", big = false) { preset = 0; set { it.copy(parametric = emptyList(), bass = 0f, clarity = 0f, warmth = 0f, comp = 0f, room = 0f, pitch = 1f, speed = 1f, sing = false) }; app.say("Pro Studio has been reset") }
         } }
 
-        if (section == "Sound") { ExtraCard(Icons.Rounded.GraphicEq, "Smart Crossfade Pro", "Beat-match uses a tight fade with a fast curve in the engine. It is approximate, not true beat-grid analysis.") {
+        if (section == "Sound" && show("crossfade")) { ExtraCard(Icons.Rounded.GraphicEq, "Smart Crossfade Pro", "Beat-match uses a tight fade with a fast curve in the engine. It is approximate, not true beat-grid analysis.") {
             Knob("Crossfade", if (s.crossfade == 0) "Off" else "${s.crossfade} seconds", s.crossfade.toFloat(), 0f..12f, step = 1f) { v -> set { it.copy(crossfade = v.roundToInt()) } }
             Choice("Transition", listOf("Smooth", "Beat-match (approximate)"), s.crossMode) { i -> set { it.copy(crossMode = i, crossfade = if (i == 1) 4 else if (it.crossfade == 0) 6 else it.crossfade) } }
             var preset by remember { mutableStateOf(-1) }
@@ -179,7 +248,7 @@ fun FeatureCards(section: String) {
             T(if (s.crossMode == 1) "Beat-match on: the fade stays tight within 2-5 seconds with a fast curve so the beat does not break." else if (s.crossfade == 0) "Crossfade off: album tracks play without gaps, as recorded." else "Smooth on: a long, even fade. Best for calm songs.", Type.small, color = p.soft, lines = 2)
         } }
 
-        if (section == "Music") { ExtraCard(Icons.Rounded.DownloadForOffline, "Offline AI Playlist", "No internet needed: downloads and device songs, ranked by mood keywords and plays. If it is empty, it says so. Nothing is faked.") {
+        if (section == "Music" && show("offlinepl")) { ExtraCard(Icons.Rounded.DownloadForOffline, "Offline AI Playlist", "No internet needed: downloads and device songs, ranked by mood keywords and plays. If it is empty, it says so. Nothing is faked.") {
             val hist by app.library.history.collectAsState()
             var mood by remember { mutableStateOf(2) }
             Choice("Mood (offline)", MoodWords.map { it.first }, mood) { mood = it }
@@ -200,7 +269,7 @@ fun FeatureCards(section: String) {
             if (app.own == null) { Spacer(Modifier.height(8.dp)); Pill("Scan device songs") { app.readOwn() } }
         } }
 
-        if (section == "Sound") { ExtraCard(Icons.Rounded.Stadium, "Concert Live", "Hall reverb and the crowd layer are generated on your phone, not a real concert recording. The concert finder server is NOT CONFIGURED.") {
+        if (section == "Sound" && show("concert")) { ExtraCard(Icons.Rounded.Stadium, "Concert Live", "Hall reverb and the crowd layer are generated on your phone, not a real concert recording. The concert finder server is NOT CONFIGURED.") {
             var venue by remember { mutableStateOf(1) }
             Choice("Venue", listOf("Club", "Stadium", "Open air"), venue) { i ->
                 venue = i
@@ -222,7 +291,7 @@ fun FeatureCards(section: String) {
             T("Concert finder: NOT CONFIGURED. A real list of nearby concerts needs a server and key. No fake list is shown.", Type.small, color = p.soft, lines = 3)
         } }
 
-        if (section == "Sound") { ExtraCard(Icons.Rounded.Headphones, "Headphone Tuning", "These are output-type profiles for earbuds, headphones, Bluetooth, speaker, car and DAC, not measurements of your exact model.") {
+        if (section == "Sound" && show("headphone")) { ExtraCard(Icons.Rounded.Headphones, "Headphone Tuning", "These are output-type profiles for earbuds, headphones, Bluetooth, speaker, car and DAC, not measurements of your exact model.") {
             val profiles = listOf(
                 "Earbuds" to EqCurve("Earbuds", -2f, listOf(EqBand(BandType.LowShelf, 90f, 2.5f, 0.8f), EqBand(BandType.Peak, 6500f, -2f, 1.2f))),
                 "Headphones" to EqCurve("Headphones", -1.5f, listOf(EqBand(BandType.Peak, 250f, -1.5f, 1f), EqBand(BandType.HighShelf, 9000f, 2f, 0.7f))),
@@ -237,7 +306,7 @@ fun FeatureCards(section: String) {
             Knob("Fine treble", "Extra clarity above the profile", s.clarity) { v -> set { it.copy(clarity = v) } }
         } }
 
-        if (section == "App") { ExtraCard(Icons.Rounded.Bedtime, "Sleep Sound Studio", "Rain, wind, ocean and fire are generated on your phone. No files, no server. The sound fades out with the timer.") {
+        if (section == "App" && show("sleep")) { ExtraCard(Icons.Rounded.Bedtime, "Sleep Sound Studio", "Rain, wind, ocean and fire are generated on your phone. No files, no server. The sound fades out with the timer.") {
             var mix by remember { mutableStateOf(listOf(0f, 0f, 0f, 0f)) }
             fun apply(m: List<Float>) { mix = m; app.platform.sleepSounds(m[0], m[1], m[2], m[3]) }
             var preset by remember { mutableStateOf(0) }
@@ -278,7 +347,7 @@ fun FeatureCards(section: String) {
             Pill("All sleep sounds off", big = false) { sleepJob?.cancel(); sleepJob = null; timer = 0; preset = 0; app.player.sleep(null); apply(listOf(0f, 0f, 0f, 0f)) }
         } }
 
-        if (section == "Music") { ExtraCard(Icons.Rounded.Insights, "Wrapped Film", "A film of your real listening history. What you heard is what you see, with no made-up numbers.") {
+        if (section == "Music" && show("wrapped")) { ExtraCard(Icons.Rounded.Insights, "Wrapped Film", "A film of your real listening history. What you heard is what you see, with no made-up numbers.") {
             val hist by app.library.history.collectAsState()
             if (hist.isEmpty()) T("Your history is empty. Play some songs and your Wrapped Film will appear here.", Type.small, color = p.soft, lines = 3)
             else {
@@ -331,26 +400,26 @@ fun FeatureCards(section: String) {
             }
         } }
 
-        if (section == "Music") { SmartShuffleCard(app, d) }
-        if (section == "Player") { KaraokeCard(app) }
-        if (section == "Player") { VisualizerCard(app) }
-        if (section == "Music") { PlaylistCoverCard(app, d) }
-        if (section == "Downloads") { SmartDownloadCard(app, d) }
-        if (section == "App") { WidgetProCard(app) }
-        if (section == "Player") { GesturePlayerCard(app, d) }
-        if (section == "Player") { AlbumThemeCard(app, d) }
-        if (section == "Music") { ListeningStatsCard(app) }
-        if (section == "Music") { SmartQueueCard(app, d) }
-        if (section == "Sound") { BassBoostCard(app, d) }
-        if (section == "Sound") { GaplessCard(app, d) }
-        if (section == "Player") { DjVoiceCard(app) }
-        if (section == "Sound") { MasteringCard(app, d) }
-        if (section == "Sound") { EqGraphCard(app, d) }
-        if (section == "Player") { MoodRoomCard(app, d) }
-        if (section == "Car") { CarModeCard(app) }
-        if (section == "Player") { VoiceRequestCard(app) }
+        if (section == "Music" && show("smartshuffle")) { SmartShuffleCard(app, d) }
+        if (section == "Player" && show("karaoke")) { KaraokeCard(app) }
+        if (section == "Player" && show("visualizer")) { VisualizerCard(app) }
+        if (section == "Music" && show("cover")) { PlaylistCoverCard(app, d) }
+        if (section == "Downloads" && show("smartdl")) { SmartDownloadCard(app, d) }
+        if (section == "App" && show("widget")) { WidgetProCard(app) }
+        if (section == "Player" && show("gesture")) { GesturePlayerCard(app, d) }
+        if (section == "Player" && show("albumtheme")) { AlbumThemeCard(app, d) }
+        if (section == "Music" && show("stats")) { ListeningStatsCard(app) }
+        if (section == "Music" && show("smartqueue")) { SmartQueueCard(app, d) }
+        if (section == "Sound" && show("bass")) { BassBoostCard(app, d) }
+        if (section == "Sound" && show("gapless")) { GaplessCard(app, d) }
+        if (section == "Player" && show("djvoice")) { DjVoiceCard(app) }
+        if (section == "Sound" && show("mastering")) { MasteringCard(app, d) }
+        if (section == "Sound" && show("eqgraph")) { EqGraphCard(app, d) }
+        if (section == "Player" && show("moodroom")) { MoodRoomCard(app, d) }
+        if (section == "Car" && show("carmode")) { CarModeCard(app) }
+        if (section == "Player" && show("voice")) { VoiceRequestCard(app) }
 
-        if (section == "Look") { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass colour and tint are in your hands. The tint is capped so the dock pill never turns opaque; the background stays softly blurred inside it.") {
+        if (section == "Look" && show("glass")) { ExtraCard(Icons.Rounded.Contrast, "Glass Theme Studio", "Glass colour and tint are in your hands. The tint is capped so the dock pill never turns opaque; the background stays softly blurred inside it.") {
             val hues = listOf("Violet" to 0xFF8B5CF6, "Pink" to 0xFFDB2777, "Cyan" to 0xFF06B6D4, "Amber" to 0xFFF59E0B, "Green" to 0xFF10B981, "Blue" to 0xFF3B82F6, "Red" to 0xFFEF4444, "Teal" to 0xFF14B8A6, "Gold" to 0xFFD4A017)
             hues.chunked(5).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

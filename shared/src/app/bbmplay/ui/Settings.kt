@@ -129,6 +129,8 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country) }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
         Subject("Room", "Listen Together", Icons.Rounded.Groups), Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
+    var tool by remember { mutableStateOf<ToolDef?>(null) }
+    OnBack(tool != null) { tool = null }
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
     @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier, radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
@@ -239,7 +241,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             if (part == "Room") {
                 item { Group("Listen Together", "Live room on a free public broker. A friend joins with the code and hears the same song with you.") { Go("Open Listen Together room", "Create a room, share the code, and watch the queue with a friend", Icons.Rounded.Groups) { app.nav.go(Page.Room) } } }
             }
-            item { FeatureCards(part) }
+            item { ToolGrid(part) { tool = it } }
             if (part == "Backup") {
                 item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("R Beat backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't an R Beat backup") } } } }  } }
             }
@@ -263,7 +265,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
     }
     var query by rememberSaveable { mutableStateOf("") }
     val terms = query.trim().split(' ').filter { it.isNotBlank() }
-    val visible = subjects.filter { it.matches(terms) }
+    val visible = remember(subjects, query) { subjects.filter { it.matches(terms) } }
     val focus = LocalFocusManager.current
     val jump = remember { mutableStateOf<Pair<Int, Long>?>(null) }; val going = remember { mutableStateOf(false) }
     fun choose(x: Subject) {
@@ -434,6 +436,25 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                         item(title) { CategoryPanel(title, entries, Modifier.padding(horizontal = side())) }
                     }
                 }
+            }
+        }
+    }
+    // One tool, its own page: header with back, then only that tool's controls.
+    AnimatedVisibility(tool != null, enter = if (still) EnterTransition.None else fadeIn(tween(160)) + slideInHorizontally(spring(0.92f, 460f)) { it / 3 },
+        exit = if (still) ExitTransition.None else fadeOut(tween(140)) + slideOutHorizontally(spring(1f, 460f)) { it / 3 }) {
+        val t = tool
+        if (t != null) Column(Modifier.fillMaxSize().background(p.ground).padding(top = LocalHead.current)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp).heightIn(min = 54.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back to settings", 48.dp, 24.dp, color = p.text, fill = p.panel) { tool = null }
+                Spacer(Modifier.width(10.dp)); Lens(t.icon, 40.dp); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    T(t.title, Type.head.copy(fontSize = 21.sp, lineHeight = 26.sp), Modifier.semantics { heading() }, lines = 2)
+                    T(t.about, Type.small, color = p.soft, lines = 2)
+                }
+            }
+            Rows(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(top = 6.dp, bottom = LocalFoot.current + 24.dp)) {
+                item { FeatureCards(t.section, only = t.id) }
             }
         }
     }

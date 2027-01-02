@@ -415,12 +415,23 @@ class Updates(private val app: Bbm) {
         lastLook = nowMs
         if (job?.isActive == true) { if (!quiet) shown = true; return }
         try {
-            val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
-            val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
+            // Releases are published as prereleases, which /releases/latest never returns,
+            // so list releases and take the newest version tag that carries our file.
+            val all = Net.json("https://api.github.com/repos/$REPO/releases?per_page=30", mapOf("Accept" to "application/vnd.github+json"), tries = 2).list
+            val r = all.filter { rel ->
+                val tag = rel["tag_name"].str.orEmpty().trimStart('v')
+                tag.matches(Regex("""\d+\.\d+\.\d+""")) && rel["draft"].str != "true" &&
+                    app.platform.updateFile(rel["assets"].list.map { it["name"].str.orEmpty() }) != null
+            }.maxWithOrNull { a, b ->
+                val x = a["tag_name"].str.orEmpty().trimStart('v').split('.').map { it.toIntOrNull() ?: 0 }
+                val y = b["tag_name"].str.orEmpty().trimStart('v').split('.').map { it.toIntOrNull() ?: 0 }
+                var c = 0; for (i in 0 until maxOf(x.size, y.size)) { c = (x.getOrNull(i) ?: 0).compareTo(y.getOrNull(i) ?: 0); if (c != 0) break }; c
+            }
+            val v = r?.get("tag_name")?.str.orEmpty().trimStart('v'); val names = r?.get("assets")?.list.orEmpty().associateBy { it["name"].str.orEmpty() }
             val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
-            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
+            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r?.get("body")?.str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
                 if (found?.sha != n.sha) { if (job?.isActive == true) stop(); ready = null; got = 0; found = n }; if (ready?.exists() != true) ready = withContext(Dispatchers.IO) { File(dir, n.file).takeIf { it.length() == n.size && sum(it) == n.sha } }; note = null
-                if (!quiet) shown = true else { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
+                if (!quiet) { shown = true; card = true } else { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
             else if (!installing) { note = "You have the newest version"; found = null; ready = null; withContext(Dispatchers.IO) { dir.deleteRecursively() } }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) note = if ((e as? HttpError)?.code == 404) "You have the newest version" else "Couldn't look for updates: ${e.message}" }
     }

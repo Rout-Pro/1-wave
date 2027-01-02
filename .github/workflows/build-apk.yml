@@ -69,16 +69,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp out/RBeat-arm64.apk out/RBeat-v2.8.5-arm64.apk
-          gh release view v2.8.5 >/dev/null 2>&1 || gh release create v2.8.5 --prerelease --title "R Beat v2.8.5" --notes "- R Beat v2.8.5 (versionCode 229), package app.bbmplay.player
+          cp out/RBeat-arm64.apk out/RBeat-v2.8.6-arm64.apk
+          gh release view v2.8.6 >/dev/null 2>&1 || gh release create v2.8.6 --prerelease --title "R Beat v2.8.6" --notes "- R Beat v2.8.6 (versionCode 230), package app.bbmplay.player
           - Developed by Gyan. GPL-3.0 licence and credit notices kept in Open-source licences.
-          - Liquid glass extended: cards, grouped panels, chips, pills, search fields, segmented trays, settings panels, download rows and player trays now use the same glass material. Floating chrome (dock, header, mini player, sheets, search) keeps the real R2 Music Kyant backdrop refraction with lens and specular rim; surfaces inside the page use an honest tinted glass fallback and never sample the layer they sit in.
-          - Animation smoothness: page transitions, sheet opening, search, update card, download bubble, island, theme icon, toggle, chips and pills all settle on tuned springs.
-          - Manual 3D spatial position engine in Settings > Extras > 3D Spatial Pro: position pad for main sound and bass (left/right, above/below), behind/front, bass direction, center focus and presets (Center Stage, Front Row, Left/Right Corner, Above, Below, Behind, Bass Left/Right/Corner, Wide Hall). Direction is a DSP approximation and works best on headphones; a phone speaker cannot place sound in real 3D space.
-          - Dock pill drag keeps the v2.8.2 layout/draw-phase technique; glass and lens numbers unchanged.
-          - Home stays clean, Extras stay in Settings, Room opens from the header Groups icon, About keeps the @r2xgyan QR, and the New music notification stays.
-          - Live Lyrics Island is not included (owner excluded)."
-          gh release upload v2.8.5 out/RBeat-v2.8.5-arm64.apk --clobber
+          - Every tool and customize feature now has its own icon in a Settings grid and opens on its own page. The Sound page no longer stacks every control in one long list.
+          - Update check fixed: the app now reads the release list (prereleases included) and shows the update card for a genuinely newer version; a manual check always shows it.
+          - Smoother Settings: heavy tool controls are only composed when that tool page opens.
+          - Glass dock, pill lens and Room live sync unchanged. Live Lyrics Island is not included (owner excluded)."
+          gh release upload v2.8.6 out/RBeat-v2.8.6-arm64.apk --clobber
           ls -l out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
