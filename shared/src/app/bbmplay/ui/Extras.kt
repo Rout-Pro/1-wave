@@ -54,8 +54,8 @@ internal val ToolDefs = listOf(
     ToolDef("spatial", "Sound", "3D Spatial Pro", Icons.Rounded.Sensors, "Position, orbit and rooms"),
     ToolDef("studio", "Sound", "Pro Studio", Icons.Rounded.Tune, "EQ, pitch and tempo"),
     ToolDef("eqgraph", "Sound", "Pro EQ Graph", Icons.Rounded.GraphicEq, "Drag the curve"),
-    ToolDef("mastering", "Sound", "Studio Mastering", Icons.Rounded.AutoFixHigh, "Clean, warm, punchy"),
-    ToolDef("crossfade", "Sound", "Smart Crossfade Pro", Icons.Rounded.SwapHoriz, "Beat-match transitions"),
+    ToolDef("mastering", "Sound", "Studio Mastering", Icons.Rounded.Bolt, "Clean, warm, punchy"),
+    ToolDef("crossfade", "Sound", "Smart Crossfade Pro", Icons.Rounded.Repeat, "Beat-match transitions"),
     ToolDef("gapless", "Sound", "Gapless Playback", Icons.Rounded.AllInclusive, "No gap between songs"),
     ToolDef("bass", "Sound", "Bass Boost Pro", Icons.Rounded.Speaker, "Low-end power"),
     ToolDef("headphone", "Sound", "Headphone Tuning", Icons.Rounded.Headphones, "Output profiles"),
@@ -67,29 +67,29 @@ internal val ToolDefs = listOf(
     ToolDef("gesture", "Player", "Gesture Player", Icons.Rounded.Speed, "Double-tap seek"),
     ToolDef("albumtheme", "Player", "Album Art Theme", Icons.Rounded.Contrast, "Colours from the cover"),
     ToolDef("moodroom", "Player", "Mood Room", Icons.Rounded.NightsStay, "Mood sound and songs"),
-    ToolDef("voice", "Player", "Voice Request", Icons.Rounded.RecordVoiceOver, "Say a song name"),
+    ToolDef("voice", "Player", "Voice Request", Icons.Rounded.Mic, "Say a song name"),
     ToolDef("offlinepl", "Music", "Offline AI Playlist", Icons.Rounded.DownloadForOffline, "Mood without internet"),
     ToolDef("smartshuffle", "Music", "Smart Shuffle Pro", Icons.Rounded.Shuffle, "Shuffle that learns"),
     ToolDef("smartqueue", "Music", "Smart Queue", Icons.AutoMirrored.Rounded.QueueMusic, "Queue that fills itself"),
     ToolDef("cover", "Music", "Playlist Cover Studio", Icons.Rounded.Album, "Make playlist art"),
     ToolDef("stats", "Music", "Listening Stats", Icons.Rounded.Insights, "Your listening in numbers"),
-    ToolDef("wrapped", "Music", "Wrapped Film", Icons.Rounded.Movie, "Your history as a film"),
+    ToolDef("wrapped", "Music", "Wrapped Film", Icons.Rounded.AspectRatio, "Your history as a film"),
     ToolDef("smartdl", "Downloads", "Offline Smart Download", Icons.Rounded.DownloadForOffline, "Favourites, kept offline"),
     ToolDef("sleep", "App", "Sleep Sound Studio", Icons.Rounded.Bedtime, "Rain, ocean and timers"),
     ToolDef("widget", "App", "Widget Pro", Icons.Rounded.PictureInPictureAlt, "Home-screen player"),
     ToolDef("glass", "Look", "Glass Theme Studio", Icons.Rounded.Contrast, "Glass colour and tint"),
     ToolDef("carmode", "Car", "Car Mode Pro", Icons.Rounded.DirectionsCar, "Big driving controls"),
     ToolDef("statuscard", "Player", "Status Song Card", Icons.Rounded.IosShare, "Poster for status and story"),
-    ToolDef("storylyrics", "Player", "Story Lyrics Video", Icons.Rounded.Movie, "Lyrics story preview"),
-    ToolDef("playlistqr", "Music", "Playlist QR Share", Icons.Rounded.QrCode2, "QR for your playlist"),
-    ToolDef("wallpaper", "Look", "Song Wallpaper Live", Icons.Rounded.Wallpaper, "Song poster wallpaper"),
-    ToolDef("alarm", "App", "Smart Alarm Song", Icons.Rounded.Alarm, "Wake up to a song"),
+    ToolDef("storylyrics", "Player", "Story Lyrics Video", Icons.Rounded.AspectRatio, "Lyrics story preview"),
+    ToolDef("playlistqr", "Music", "Playlist QR Share", Icons.Rounded.Link, "QR for your playlist"),
+    ToolDef("wallpaper", "Look", "Song Wallpaper Live", Icons.Rounded.AspectRatio, "Song poster wallpaper"),
+    ToolDef("alarm", "App", "Smart Alarm Song", Icons.Rounded.Bedtime, "Wake up to a song"),
     ToolDef("offlinelyrics", "Lyrics", "Offline Lyrics Pack", Icons.Rounded.Lyrics, "Lyrics without internet"),
 )
 
 /** Icon grid of tools for one Settings section; tapping opens that tool's own page. */
 @Composable
-fun ToolGrid(section: String, open: (ToolDef) -> Unit) {
+internal fun ToolGrid(section: String, open: (ToolDef) -> Unit) {
     val tools = remember(section) { ToolDefs.filter { it.section == section } }
     if (tools.isEmpty()) return
     val p = paint

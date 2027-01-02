@@ -106,7 +106,7 @@ internal fun StoryLyricsCard(app: Bbm, d: LibraryData) {
     LaunchedEffect(playing, at, lines) {
         if (playing && lines.isNotEmpty()) { delay(2400); if (at < lines.lastIndex) at++ else playing = false }
     }
-    ExtraCard(Icons.Rounded.Movie, "Story Lyrics Video",
+    ExtraCard(Icons.Rounded.AspectRatio, "Story Lyrics Video",
         "A story-style lyrics preview that plays line by line in the app, with a shareable lyrics card. Video file export is not supported yet, so the share is a card plus the play link.") {
         if (now == null) {
             T("Play a song first, then its lyrics story can be made here.", Type.small, color = p.soft, lines = 2)
@@ -164,7 +164,7 @@ internal fun StoryLyricsCard(app: Bbm, d: LibraryData) {
 internal fun PlaylistQrCard(app: Bbm, d: LibraryData) {
     val p = paint
     var chosen by remember { mutableStateOf(0) }
-    ExtraCard(Icons.Rounded.QrCode2, "Playlist QR Share",
+    ExtraCard(Icons.Rounded.Link, "Playlist QR Share",
         "A QR code for the playlist. Scanning opens the song links; the other phone does not need R Beat for the links, but the playlist itself stays on your phone.") {
         if (d.playlists.isEmpty()) {
             T("Create a playlist first, then its QR code can be made here.", Type.small, color = p.soft, lines = 2)
@@ -173,7 +173,7 @@ internal fun PlaylistQrCard(app: Bbm, d: LibraryData) {
             Choice("Playlist", d.playlists.map { it.name }, chosen.coerceIn(0, d.playlists.lastIndex)) { chosen = it }
             T("${pl.tracks.size} songs. The QR carries the first song link and the full list travels with the share text.", Type.small, color = p.soft, lines = 3)
             Spacer(Modifier.height(10.dp))
-            Pill("Share playlist QR", Icons.Rounded.QrCode2, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
+            Pill("Share playlist QR", Icons.Rounded.Link, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
                 val first = pl.tracks.firstOrNull()
                 val text = buildString {
                     append("🎧 Playlist: ${pl.name} (${pl.tracks.size} songs)\n")
@@ -192,14 +192,14 @@ internal fun SongWallpaperCard(app: Bbm, d: LibraryData) {
     val p = paint
     val queue by app.player.queue.collectAsState()
     val now = queue.current ?: d.recent.firstOrNull() ?: d.liked.firstOrNull()
-    ExtraCard(Icons.Rounded.Wallpaper, "Song Wallpaper Live",
+    ExtraCard(Icons.Rounded.AspectRatio, "Song Wallpaper Live",
         "Sets a tall song poster as your wallpaper. It updates when you tap here; automatic change on every song is not supported yet, and a live wallpaper uses extra battery.") {
         if (now == null) {
             T("Play a song first, then its wallpaper can be set here.", Type.small, color = p.soft, lines = 2)
         } else {
             T("${now.title} — ${now.artist}", Type.item, lines = 2)
             Spacer(Modifier.height(10.dp))
-            Pill("Set as wallpaper", Icons.Rounded.Wallpaper, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
+            Pill("Set as wallpaper", Icons.Rounded.AspectRatio, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
                 val ok = app.platform.setWallpaper(posterBitmap(now.title, now.artist, now.title.hashCode() + 7))
                 app.say(if (ok) "Wallpaper set from this song" else "Wallpaper could not be set on this phone")
             }
@@ -214,14 +214,14 @@ internal fun SmartAlarmCard(app: Bbm, d: LibraryData) {
     var minute by remember { mutableStateOf(0) }
     val queue by app.player.queue.collectAsState()
     val now = queue.current ?: d.liked.firstOrNull() ?: d.recent.firstOrNull()
-    ExtraCard(Icons.Rounded.Alarm, "Smart Alarm Song",
+    ExtraCard(Icons.Rounded.Bedtime, "Smart Alarm Song",
         "Opens your clock app with the alarm ready and the song name on it. You confirm once there; R Beat cannot ring by itself while the phone is off.") {
         Choice("Hour", (0..23).map { it.toString().padStart(2, '0') }, hour) { hour = it }
         Choice("Minute", listOf("00", "15", "30", "45"), minute / 15) { minute = it * 15 }
         T(if (now != null) "Wake-up song: ${now.title} — ${now.artist}" else "Play or like a song and it becomes the wake-up song.", Type.small, color = p.soft, lines = 2)
         Spacer(Modifier.height(10.dp))
         Pill("Set alarm for ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}",
-            Icons.Rounded.Alarm, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
+            Icons.Rounded.Bedtime, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
             val ok = app.platform.setSongAlarm(hour, minute, now?.let { "R Beat: ${it.title}" } ?: "R Beat alarm")
             if (!ok) app.say("No clock app was found on this phone")
         }
