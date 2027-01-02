@@ -15,7 +15,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          gh run download 53254810700 --repo Rout-Pro/1-wave --name rbeat-apk --dir out
+          gh run download 53257603246 --repo Rout-Pro/1-wave --name rbeat-apk --dir out
           ls -l out/
           sha256sum out/RBeat-arm64.apk
           cp out/RBeat-arm64.apk out/RBeat-v2.8.6-arm64.apk
