@@ -40,6 +40,19 @@ data class SoundSettings(
     /** Reverb kind: 0 Room, 1 Hall, 2 Plate. */
     val reverb: Int = 0,
     val orbitSpeed: Float = 1f, val orbitDepth: Float = 0.75f,
+    /** Manual 3D/motion spatial position engine. Direction is a DSP approximation:
+     *  equal-power pan + interaural delay for left/right, spectral tilt for
+     *  above/below, darkness + smear for behind. Best on headphones; a phone
+     *  speaker cannot place sound in real 3D space. */
+    val spatialOn: Boolean = false,
+    /** Main sound left (-1) to right (1), below (-1) to above (1), behind (-1) to front (1). */
+    val spatialX: Float = 0f, val spatialY: Float = 0f, val spatialZ: Float = 0f,
+    /** Bass direction: left (-1) to right (1), below (-1) to above (1). Corners sit at the extremes. */
+    val bassX: Float = 0f, val bassY: Float = 0f,
+    /** Centre focus 0..1: lifts the middle (voice) and pulls the sides in. */
+    val centerFocus: Float = 0f,
+    /** Chosen spatial preset index, -1 when the position was set by hand. */
+    val spatialPreset: Int = -1,
     /** Concert crowd wash 0..1, synthesized on device. */
     val crowd: Float = 0f,
     /** Crossfade kind: 0 smooth, 1 beat-match (shorter, tighter). */
@@ -57,7 +70,7 @@ data class SoundSettings(
         if (bass > 0.01f) add(EqBand(BandType.LowShelf, 95f, bass * 10f, 0.8f))
         if (clarity > 0.01f) { add(EqBand(BandType.Peak, 3200f, clarity * 3.5f, 0.9f)); add(EqBand(BandType.HighShelf, 9000f, clarity * 5f, 0.7f)) }
     }
-    val flat: Boolean get() = !on || (bands.isEmpty() && width == 0f && crossfeed == 0f && room == 0f && warmth == 0f && balance == 0f && !mono && !orbit && !sing && comp == 0f && crowd == 0f)
+    val flat: Boolean get() = !on || (bands.isEmpty() && width == 0f && crossfeed == 0f && room == 0f && warmth == 0f && balance == 0f && !mono && !orbit && !sing && comp == 0f && crowd == 0f && !spatialOn)
 }
 
 /** A second-order filter, after Robert Bristow-Johnson's cookbook. */
@@ -146,6 +159,14 @@ class Dsp(val rate: Int) {
     private val feedLow = Biquad().set(EqBand(BandType.LowPass, 700f, 0f, 0.6f), rate)
     private val delay = Array(2) { DoubleArray((rate * 0.0003).toInt().coerceAtLeast(1)) }; private var di = 0
     private var room: Room? = null; private var roomKind = -1; private var turn = 0.0
+    // Manual spatial engine state: band split filters, an interaural delay ring
+    // for the main band, and smoothed parameters so dragging the position pad
+    // never clicks. All preallocated; the sample loop allocates nothing.
+    private val bassSplit = Biquad().set(EqBand(BandType.LowPass, 160f, 0f, 0.707f), rate)
+    private val tiltSplit = Biquad().set(EqBand(BandType.LowPass, 1100f, 0f, 0.707f), rate)
+    private val itd = Array(2) { DoubleArray(64) }; private var itdAt = 0
+    private var spX = 0.0; private var spY = 0.0; private var spZ = 0.0
+    private var spBX = 0.0; private var spBY = 0.0; private var spC = 0.0; private var spMix = 0.0
     private var env = 0.0; private var compGain = 1.0; private var crowdLow = 0.0; private var crowdT = 0.0; private val rnd = kotlin.random.Random(7)
     private var limit = 1.0; private var levelNow = 1.0
     @Volatile var level = 1.0
@@ -164,10 +185,10 @@ class Dsp(val rate: Int) {
     // A valve's bend: a little more on one side of the wave than on the other, which adds mostly the octave above. Quiet sounds keep their level.
     private var hot = 0.0; private val bias = 0.22; private val rest = tanh(bias); private val slope = 1 - rest * rest; private val dc = DoubleArray(2)
     private fun warm(x: Double, ch: Int): Double { val d = 0.6 + 1.6 * hot; val y = (tanh(x * d + bias) - rest) / (d * slope); dc[ch] += (y - dc[ch]) * 0.0005; return x + (y - dc[ch] - x) * min(1.0, hot * 1.4) }
-    fun clear() { filters.forEach { it.clear() }; room?.clear(); limit = 1.0; delay.forEach { it.fill(0.0) } }
+    fun clear() { filters.forEach { it.clear() }; room?.clear(); limit = 1.0; delay.forEach { it.fill(0.0) }; bassSplit.clear(); tiltSplit.clear(); itd.forEach { it.fill(0.0) } }
 
     fun run(b: FloatArray, frames: Int, meter: Boolean = true) {
-        val flat = s.flat && pre == 1.0; val lev = level
+        val flat = s.flat && spMix <= 0.001 && pre == 1.0; val lev = level
         if (meter) for (i in 0 until frames) loudness.add(b[2 * i].toDouble(), b[2 * i + 1].toDouble())
         if (flat && lev == 1.0 && levelNow == 1.0) return
         val wide = 1.0 + s.width * 1.2; val feed = s.crossfeed * 0.45; val rm = room.takeIf { s.on && s.room > 0f }
@@ -190,6 +211,51 @@ class Dsp(val rate: Int) {
                 if (s.mono) { val m = (l + r) / 2; l = m; r = m }
                 if (s.balance > 0) l *= 1.0 - s.balance else if (s.balance < 0) r *= 1.0 + s.balance
                 if (s.orbit) { turn += 2 * PI * s.orbitSpeed.coerceIn(0.1f, 3f) / (rate * 9.0); if (turn > 2 * PI) turn -= 2 * PI; val p = (sin(turn) + SpatialHead.pan).coerceIn(-1.0, 1.0) * s.orbitDepth.coerceIn(0f, 1f); val m = (l + r) / 2; l = (l * 0.4 + m * 0.6) * (1 - p) ; r = (r * 0.4 + m * 0.6) * (1 + p) }
+                if (s.spatialOn || spMix > 0.001) {
+                    // Smooth every parameter towards its target: pad drags and
+                    // preset jumps glide instead of clicking. spMix fades the
+                    // whole engine in and out when it is switched.
+                    val k = 0.00045
+                    spX += (s.spatialX.coerceIn(-1f, 1f) - spX) * k; spY += (s.spatialY.coerceIn(-1f, 1f) - spY) * k
+                    spZ += (s.spatialZ.coerceIn(-1f, 1f) - spZ) * k; spBX += (s.bassX.coerceIn(-1f, 1f) - spBX) * k
+                    spBY += (s.bassY.coerceIn(-1f, 1f) - spBY) * k; spC += (s.centerFocus.coerceIn(0f, 1f) - spC) * k
+                    spMix += ((if (s.spatialOn) 1.0 else 0.0) - spMix) * k
+                    // Split bass from the main band; the remainder keeps the rest.
+                    val m0 = (l + r) / 2
+                    val bass = bassSplit.run(m0, 0)
+                    var ml = l - bass * 0.5; var mr = r - bass * 0.5
+                    // Centre focus: lift the middle, pull the sides in.
+                    if (spC > 0.001) { val m = (ml + mr) / 2; val d = (ml - mr) / 2 * (1 - 0.55 * spC); ml = m * (1 + 0.25 * spC) + d; mr = m * (1 + 0.25 * spC) - d }
+                    // Elevation and front/back are spectral: above and in front
+                    // is brighter, below and behind is darker and a touch quieter.
+                    val tilt = (0.38 * spY + 0.30 * spZ).coerceIn(-0.62, 0.62)
+                    if (abs(tilt) > 0.001) {
+                        val lowM = tiltSplit.run((ml + mr) / 2, 0)
+                        val hiL = ml - lowM; val hiR = mr - lowM
+                        ml += hiL * tilt; mr += hiR * tilt
+                    } else tiltSplit.run((ml + mr) / 2, 0)
+                    val depthGain = 1.0 + 0.10 * spZ - 0.05 * max(0.0, -spY)
+                    // Interaural delay: the far ear hears the main band a fraction
+                    // of a millisecond later, like a real source to one side.
+                    itd[0][itdAt] = ml; itd[1][itdAt] = mr
+                    val lag = (abs(spX) * 26).roundToInt().coerceIn(0, 48)
+                    val back = (itdAt - lag + 64) and 63
+                    if (spX > 0) ml = itd[0][back] else if (spX < 0) mr = itd[1][back]
+                    itdAt = (itdAt + 1) and 63
+                    // Equal-power pan for the main band; behind adds a soft
+                    // opposite-ear smear so it reads as wrapped around.
+                    val ang = (spX + 1) * PI / 4
+                    var outL = ml * cos(ang) * 1.4142 * depthGain
+                    var outR = mr * sin(ang) * 1.4142 * depthGain
+                    if (spZ < -0.01) { val smear = -spZ * 0.22; val t = outL; outL += outR * smear; outR += t * smear }
+                    // Bass has its own direction: pan, plus weight that eases
+                    // when it is lifted up and grows in a low corner.
+                    val bang = (spBX + 1) * PI / 4
+                    val bassGain = (1.0 - 0.16 * spBY + 0.14 * abs(spBX) * max(0.0, -spBY)).coerceIn(0.7, 1.3)
+                    outL += bass * cos(bang) * 1.4142 * bassGain
+                    outR += bass * sin(bang) * 1.4142 * bassGain
+                    l += (outL - l) * spMix; r += (outR - r) * spMix
+                }
                 if (s.comp > 0f) { val peak = max(abs(l), abs(r)); env += (peak - env) * if (peak > env) 0.01 else 0.0004; val over = (env - 0.45).coerceAtLeast(0.0); val target = 1.0 / (1.0 + over * s.comp * 3.2); compGain += (target - compGain) * 0.002; val makeup = 1.0 + s.comp * 0.35; l *= compGain * makeup; r *= compGain * makeup }
                 if (s.crowd > 0f) { crowdT += 1.0 / rate; val swell = 0.55 + 0.45 * sin(crowdT * 0.35) * sin(crowdT * 0.11 + 1.7); val n = rnd.nextDouble(-1.0, 1.0); crowdLow += (n - crowdLow) * 0.04; val wash = crowdLow * s.crowd * 0.16 * swell; l += wash; r += wash * 0.92 }
             }
@@ -257,6 +323,29 @@ object Meter {
                     re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; val nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr } }
             len = len shl 1
         }
+    }
+}
+
+/** Ready-made manual spatial positions. Every one is a starting point the user
+ *  can then move by hand on the position pad; choosing one turns the engine on. */
+object SpatialPresets {
+    data class Place(val name: String, val about: String, val x: Float, val y: Float, val z: Float, val bassX: Float, val bassY: Float, val center: Float)
+    val places = listOf(
+        Place("Center Stage", "Voice in the middle, bass centred", 0f, 0f, 0.35f, 0f, 0f, 0.55f),
+        Place("Front Row", "Close and bright, right in front", 0f, 0.1f, 1f, 0f, -0.2f, 0.35f),
+        Place("Left Corner", "Main sound and bass in the left corner", -0.85f, -0.3f, -0.1f, -0.9f, -0.8f, 0.1f),
+        Place("Right Corner", "Main sound and bass in the right corner", 0.85f, -0.3f, -0.1f, 0.9f, -0.8f, 0.1f),
+        Place("Above", "Sound from above, bass stays low", 0f, 1f, 0.1f, 0f, -0.6f, 0.2f),
+        Place("Below", "Sound from below, dark and heavy", 0f, -1f, -0.1f, 0f, -0.9f, 0.15f),
+        Place("Behind", "Wrapped behind your head", 0f, 0.15f, -1f, 0f, -0.3f, 0f),
+        Place("Bass Left", "Voice centred, bass on the left", 0f, 0f, 0.2f, -1f, -0.4f, 0.4f),
+        Place("Bass Right", "Voice centred, bass on the right", 0f, 0f, 0.2f, 1f, -0.4f, 0.4f),
+        Place("Bass Corner", "Voice centred, bass deep in the corner", 0f, 0f, 0.2f, -0.85f, -1f, 0.4f),
+        Place("Wide Hall", "Spread wide with the voice held centre", 0f, 0.25f, -0.35f, 0f, -0.5f, 0.3f),
+    )
+    fun apply(s: SoundSettings, index: Int): SoundSettings {
+        val p = places.getOrNull(index) ?: return s
+        return s.copy(spatialOn = true, spatialPreset = index, spatialX = p.x, spatialY = p.y, spatialZ = p.z, bassX = p.bassX, bassY = p.bassY, centerFocus = p.center)
     }
 }
 

@@ -64,7 +64,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Car" -> "Android Auto and playback"
         "Music" -> "Region, discovery and servers"
         "Room" -> "Listen Together with a friend"
-        "Extras" -> "Pro Studio, 3D, DJ, glass, sleep, wrapped"
+        "Extras" -> "Pro Studio, 3D spatial position, DJ, glass, sleep, wrapped"
         "Network" -> "DNS and hostname privacy"
         "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
@@ -78,7 +78,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Car" -> "autoplay sound connection bluetooth manual mode"
         "Music" -> "country recommendations region charts radio explicit covers playlists import spotify navidrome subsonic"
         "Room" -> "room listen together dost saath party group code join host queue sync chat message reaction"
-        "Extras" -> "extras pro studio parametric eq compressor reverb pitch tempo vocal remover 3d spatial orbit head tracking ai dj energy crossfade beat glass theme tint hue offline playlist concert live crowd headphone tuning sleep sound rain baarish wind ocean fire wrapped film god level sab features gesture player double tap album art theme rang listening stats history smart queue bass boost gapless bina gap mood party romantic workout sad focus chat venue stadium club bluetooth dac preset film share"
+        "Extras" -> "extras pro studio parametric eq compressor reverb pitch tempo vocal remover 3d spatial orbit head tracking position direction manual pad left right above below behind front corner centre center bass direction elevation motion engine preset stage cinema ai dj energy crossfade beat glass theme tint hue offline playlist concert live crowd headphone tuning sleep sound rain baarish wind ocean fire wrapped film god level sab features gesture player double tap album art theme rang listening stats history smart queue bass boost gapless bina gap mood party romantic workout sad focus chat venue stadium club bluetooth dac preset film share"
         "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
         "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"

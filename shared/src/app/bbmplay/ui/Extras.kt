@@ -2,6 +2,8 @@ package app.bbmplay.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +15,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.bbmplay.*
@@ -82,7 +86,7 @@ fun ExtrasView() {
             }
         } }
 
-        item { ExtraCard(Icons.Rounded.Sensors, "3D Spatial Pro", "Orbit, width and rooms run on real DSP. Head-tracking uses phone rotation, not earbud tracking.") {
+        item { ExtraCard(Icons.Rounded.Sensors, "3D Spatial Pro", "Orbit, width, rooms and a manual position engine run on real DSP. Direction is an approximation and works best on headphones; a phone speaker cannot place sound in real 3D space. Head-tracking uses phone rotation, not earbud tracking.") {
             var preset by remember { mutableStateOf(0) }
             Choice("Spatial preset", listOf("Orbit 8D", "Stage", "Cinema"), preset) { i ->
                 preset = i
@@ -100,6 +104,33 @@ fun ExtrasView() {
             Choice("Room", listOf("Small room", "Large hall", "Plate"), s.reverb) { i -> set { it.copy(reverb = i, room = listOf(0.25f, 0.5f, 0.35f)[i]) } }
             var head by remember { mutableStateOf(SpatialHead.on) }
             Toggle("Head-tracking (phone rotation)", "Turn your phone and the sound leans that way. This is not earbud tracking.", head) { head = !head; app.platform.headTrack(head); if (head) set { it.copy(orbit = true) } }
+            Spacer(Modifier.height(6.dp))
+            T("Manual spatial position", Type.item, Modifier.padding(horizontal = 4.dp))
+            T("Place the sound yourself: left or right, above or below, in front or behind, with the bass on its own direction. Drag on the pad or use the controls below. Best on headphones.", Type.small, color = p.soft, lines = 3, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+            Toggle("Spatial position engine", "Your own direction for the main sound and the bass", s.spatialOn) { set { it.copy(spatialOn = !it.spatialOn) } }
+            Choice("Position preset", SpatialPresets.places.map { it.name } + "Custom (by hand)", if (s.spatialPreset >= 0) s.spatialPreset else SpatialPresets.places.size, SpatialPresets.places.getOrNull(s.spatialPreset)?.about ?: "Set every direction yourself") { i ->
+                set { if (i < SpatialPresets.places.size) SpatialPresets.apply(it, i) else it.copy(spatialOn = true, spatialPreset = -1) }
+            }
+            var padMode by remember { mutableStateOf(0) }
+            Segments(listOf("Main sound", "Bass"), padMode, Modifier.fillMaxWidth().padding(vertical = 8.dp)) { padMode = it }
+            SpatialPad(
+                mainX = s.spatialX, mainY = s.spatialY, bassX = s.bassX, bassY = s.bassY, bassMode = padMode == 1,
+            ) { x, y ->
+                set {
+                    if (padMode == 1) it.copy(spatialOn = true, spatialPreset = -1, bassX = x, bassY = y)
+                    else it.copy(spatialOn = true, spatialPreset = -1, spatialX = x, spatialY = y)
+                }
+            }
+            Knob("Left - Right", "Main sound from the left ear to the right ear", s.spatialX, -1f..1f, middle = 0f, step = 0.05f) { v -> set { it.copy(spatialOn = true, spatialPreset = -1, spatialX = v) } }
+            Knob("Below - Above", "Main sound from below to above your head", s.spatialY, -1f..1f, middle = 0f, step = 0.05f) { v -> set { it.copy(spatialOn = true, spatialPreset = -1, spatialY = v) } }
+            Knob("Behind - Front", "Behind your head, or close in front of you", s.spatialZ, -1f..1f, middle = 0f, step = 0.05f) { v -> set { it.copy(spatialOn = true, spatialPreset = -1, spatialZ = v) } }
+            Knob("Bass left - Right", "Bass on the left, in the centre, or on the right", s.bassX, -1f..1f, middle = 0f, step = 0.05f) { v -> set { it.copy(spatialOn = true, spatialPreset = -1, bassX = v) } }
+            Knob("Bass below - Above", "Low corner weight, or bass lifted up", s.bassY, -1f..1f, middle = 0f, step = 0.05f) { v -> set { it.copy(spatialOn = true, spatialPreset = -1, bassY = v) } }
+            Knob("Center focus", "Holds the voice in the middle and pulls the sides in", s.centerFocus) { v -> set { it.copy(spatialOn = true, spatialPreset = -1, centerFocus = v) } }
+            Pill("Reset position to centre", big = false) {
+                set { it.copy(spatialX = 0f, spatialY = 0f, spatialZ = 0f, bassX = 0f, bassY = 0f, centerFocus = 0f, spatialPreset = -1) }
+                app.say("Spatial position is back in the centre")
+            }
         } }
 
         item { ExtraCard(Icons.Rounded.Tune, "Pro Studio", "Parametric EQ, compressor and limiter, reverb, pitch and tempo. The vocal remover is approximate, not studio stems.") {
@@ -128,7 +159,7 @@ fun ExtrasView() {
             Choice("Reverb", listOf("Room", "Hall", "Plate"), s.reverb) { i -> set { it.copy(reverb = i, room = if (it.room == 0f) 0.35f else it.room) } }
             Knob("Reverb amount", "How large the room feels", s.room) { v -> set { it.copy(room = v) } }
             Knob("Pitch", "Pitch and tempo move separately", s.pitch, 0.7f..1.4f, middle = 1f, step = 0.01f) { v -> set { it.copy(pitch = v) } }
-            Knob("Tempo", "Speed alag, pitch alag", s.speed, 0.6f..1.6f, middle = 1f, step = 0.01f) { v -> set { it.copy(speed = v) } }
+            Knob("Tempo", "Speed and pitch move separately", s.speed, 0.6f..1.6f, middle = 1f, step = 0.01f) { v -> set { it.copy(speed = v) } }
             Toggle("Vocal remover (approximate)", "Pushes the centre voice down; it will not be clean on every song", s.sing) { set { it.copy(sing = !it.sing) } }
             Pill("Studio reset", big = false) { preset = 0; set { it.copy(parametric = emptyList(), bass = 0f, clarity = 0f, warmth = 0f, comp = 0f, room = 0f, pitch = 1f, speed = 1f, sing = false) }; app.say("Pro Studio has been reset") }
         } }
@@ -348,4 +379,64 @@ internal fun ExtraCard(icon: ImageVector, title: String, limit: String, content:
         Spacer(Modifier.height(8.dp))
         content()
     }
+}
+
+/** The position pad: drag the bright dot to place the sound left/right and
+ *  above/below. The other dot shows where the second band sits. The pad is
+ *  inline liquid glass; it never samples the page layer it sits in. */
+@Composable
+internal fun SpatialPad(mainX: Float, mainY: Float, bassX: Float, bassY: Float, bassMode: Boolean, move: (Float, Float) -> Unit) {
+    val p = paint
+    val sh = RoundedCornerShape(24.dp)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(220.dp).inlineGlass(sh, 0.85f)
+            .pointerInput(bassMode) {
+                detectTapGestures { o ->
+                    move((o.x / size.width * 2f - 1f).coerceIn(-1f, 1f), (1f - o.y / size.height * 2f).coerceIn(-1f, 1f))
+                }
+            }
+            .pointerInput(bassMode) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    move((change.position.x / size.width * 2f - 1f).coerceIn(-1f, 1f), (1f - change.position.y / size.height * 2f).coerceIn(-1f, 1f))
+                }
+            }
+            .padding(14.dp)
+    ) {
+        val w = maxWidth; val h = maxHeight
+        // Centre cross and corner guides.
+        Box(Modifier.align(Alignment.Center).width(1.dp).fillMaxHeight().background(p.line))
+        Box(Modifier.align(Alignment.Center).height(1.dp).fillMaxWidth().background(p.line))
+        Box(Modifier.align(Alignment.Center).size(54.dp).border(1.dp, p.line, CircleShape))
+        T("Above", Type.tag, Modifier.align(Alignment.TopCenter), p.faint)
+        T("Below", Type.tag, Modifier.align(Alignment.BottomCenter), p.faint)
+        T("Left", Type.tag, Modifier.align(Alignment.CenterStart), p.faint)
+        T("Right", Type.tag, Modifier.align(Alignment.CenterEnd), p.faint)
+        @Composable fun dot(x: Float, y: Float, main: Boolean, active: Boolean) {
+            val size = if (active) 30.dp else 20.dp
+            Box(
+                Modifier.offset {
+                    IntOffset(
+                        ((x.coerceIn(-1f, 1f) + 1f) / 2f * (w - size).toPx()).roundToInt(),
+                        ((1f - y.coerceIn(-1f, 1f)) / 2f * (h - size).toPx()).roundToInt(),
+                    )
+                }.size(size).clip(CircleShape)
+                    .background(if (main) Brush.linearGradient(listOf(p.accent, p.glow)) else Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFDB2777))))
+                    .border(if (active) 2.dp else 1.dp, Color.White.copy(if (active) 0.95f else 0.55f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { if (active) T(if (main) "M" else "B", Type.tag, color = Color.White) }
+        }
+        dot(bassX, bassY, main = false, active = bassMode)
+        dot(mainX, mainY, main = true, active = !bassMode)
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        T("Main: ${positionWords(mainX, mainY)}", Type.small, color = p.soft)
+        T("Bass: ${positionWords(bassX, bassY)}", Type.small, color = p.soft)
+    }
+}
+
+private fun positionWords(x: Float, y: Float): String {
+    val side = when { x < -0.55f -> "far left"; x < -0.15f -> "left"; x > 0.55f -> "far right"; x > 0.15f -> "right"; else -> "centre" }
+    val level = when { y > 0.55f -> ", above"; y > 0.15f -> ", high"; y < -0.55f -> ", below"; y < -0.15f -> ", low"; else -> "" }
+    return side + level
 }
