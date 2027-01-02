@@ -43,6 +43,7 @@ fun RoomView() {
     fun join() {
         val c = typed.trim().uppercase().let { if (it.startsWith("RB-")) it else "RB-$it" }
         if (c.length == 9 && c.drop(3).all { it.isLetterOrDigit() }) {
+            code = c; hosting = false
             RoomSync.join(c); note = "Joined room $c. Connecting live..."
         } else note = "That code does not look right. A room code looks like this: RB-ABC123"
     }
@@ -129,7 +130,7 @@ fun RoomView() {
             Column(Modifier.padding(horizontal = side()).fillMaxWidth().pane(card).padding(18.dp)) {
                 T(if (RoomSync.connected.collectAsState().value) "Room is live" else "Room connecting...", Type.item.copy(fontWeight = FontWeight.Bold), color = p.accent)
                 Spacer(Modifier.height(6.dp))
-                T("Live sync runs on a free public broker, no account needed. The host's song, position and chat reach every phone in the room. Anyone who knows the code can read the room, so share it only with your friend.", Type.small, color = p.soft, lines = 6)
+                T("Live sync runs over a free public relay, no account needed. The host's song, position and chat reach every phone in the room. Anyone who knows the code can read the room, so share it only with your friend.", Type.small, color = p.soft, lines = 6)
             }
         }
         item {
